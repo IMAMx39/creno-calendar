@@ -53,6 +53,7 @@ then open `http://localhost:8000/demo/`.
 | `assets/src/` | JavaScript, Stimulus controller and CSS; no build step |
 | `templates/` | the template of `creno_calendar()` |
 | `translations/` | interface labels, one file per language |
+| `skills/` | the guide for coding assistants: update it when the API changes |
 | `tests/`, `assets/tests/`, `assets/e2e/` | PHP, JavaScript and end-to-end tests |
 
 Only `calendar_controller.js` knows Stimulus. The other JavaScript files must work without it.
