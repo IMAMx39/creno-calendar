@@ -42,7 +42,6 @@ public function move(Booking $booking, EventChange $change): Response
 ## Contents
 
 - [Your first calendar](#your-first-calendar)
-- [Try it: Creno Lab](#try-it-creno-lab)
 - [Why Creno?](#why-creno)
 - [Requirements](#requirements) and [setup without Flex](#setup-without-flex)
 - [A complete example with Doctrine](#a-complete-example-with-doctrine)
@@ -120,23 +119,6 @@ final class PlanningController extends AbstractController
 
 Open `/planning`: the calendar shows your two events. To read them from your database, move them and create new ones,
 follow the [complete example](#a-complete-example-with-doctrine).
-
-## Try it: Creno Lab
-
-[Creno Lab](https://github.com/IMAMx39/creno-lab) is a Symfony 8 application that shows Creno in action: moves and refusals,
-forms in a dialog, one column per room or person, recurring events, themes, time zones and tests. Each page has a calendar
-to try and, below it, the code being run.
-
-To run it on your machine:
-
-```bash
-git clone https://github.com/IMAMx39/creno-lab.git && cd creno-lab
-composer install
-symfony serve -d
-```
-
-Then open http://127.0.0.1:8000. You need PHP 8.4+, Composer and the [Symfony CLI](https://symfony.com/download). There is no
-database: your changes stay in your session.
 
 ## Why Creno?
 

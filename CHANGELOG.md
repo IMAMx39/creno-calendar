@@ -53,6 +53,5 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 - Moving a recurring event asks whether the change is for this event only, or for the whole series. `$change->occurrence` tells
   it to the controller.
 - The assets are exposed to AssetMapper as `@imamx95/creno-calendar`.
-- [Creno Lab](https://github.com/IMAMx39/creno-lab), a demo application with every feature and its code.
 - Documentation in English and in French, with a complete Doctrine example, resources, recurring events and a comparison with
   the other calendars.
