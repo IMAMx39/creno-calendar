@@ -18,6 +18,8 @@ Vous écrivez du PHP et du Twig. Pas de JavaScript, pas d'étape de build, pas d
 [![Licence](https://img.shields.io/packagist/l/imamx95/creno-calendar.svg)](LICENSE)
 [![CI](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml)
 
+**[Démo en ligne : creno-lab.imamdev.fr](https://creno-lab.imamdev.fr/)** · [Documentation](#sommaire) · [Changelog](CHANGELOG.md)
+
 <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/week.png">
     <img src="docs/images/demo.gif" alt="Vue semaine d'un planning de salles : une réservation est déplacée vers un autre jour, une autre est refusée et revient à sa place avec un message, puis un créneau est tracé et un formulaire crée une réservation" width="800">

@@ -18,6 +18,8 @@ You write PHP and Twig. No JavaScript, no build step, no table to create.
 [![License](https://img.shields.io/packagist/l/imamx95/creno-calendar.svg)](LICENSE)
 [![CI](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml)
 
+**[Live demo: creno-lab.imamdev.fr](https://creno-lab.imamdev.fr/)** · [Documentation](#contents) · [Changelog](CHANGELOG.md)
+
 <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/week.png">
     <img src="docs/images/demo.gif" alt="Week view of a room planning: a booking is moved to another day, another one is refused and goes back with the message “Room Mistral is already taken at that time”, then a slot is drawn and a form creates a booking" width="800">
