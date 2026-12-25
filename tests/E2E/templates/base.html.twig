@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="{{ app.request.locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="turbo-refresh-method" content="morph">
+    <title>{% block title %}Creno E2E{% endblock %}</title>
+    {{ importmap('app') }}
+</head>
+<body>
+    <nav>
+        <a href="{{ path('planning') }}" id="nav-planning">Planning</a>
+        <a href="{{ path('other') }}" id="nav-other">Other page</a>
+    </nav>
+    <main>{% block body %}{% endblock %}</main>
+</body>
+</html>

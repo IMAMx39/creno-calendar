@@ -1,0 +1,20 @@
+name: Idea
+description: Suggest a feature or an improvement
+labels: [enhancement]
+body:
+    - type: textarea
+      id: need
+      attributes:
+          label: What do you need?
+          description: The situation in your application, and what is difficult today.
+      validations:
+          required: true
+    - type: textarea
+      id: solution
+      attributes:
+          label: What would you like?
+          description: If you have an API in mind, show how you would write it.
+    - type: textarea
+      id: alternatives
+      attributes:
+          label: How do you do it today?

@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {{ creno_calendar(
+        events: path('room_events', app.request.query.has('complete') ? {complete: 1} : {}),
+        create_url: path('room_new'),
+        view: 'day',
+        resources: rooms
+    ) }}
+{% endblock %}

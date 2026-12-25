@@ -1,0 +1,178 @@
+import { DAY, HOUR, MINUTE, isWeekend, snap, startOfDay } from './dates.js';
+import { isLong } from './layout.js';
+
+/**
+ * New dates of an event that is dragged, or dates of the slot that is chosen: pure functions, which never change the
+ * event.
+ *
+ * @typedef {import('./dates.js').WallTime} WallTime
+ * @typedef {import('./layout.js').CalendarEvent} CalendarEvent
+ *
+ * @typedef {object} Slot place under the pointer
+ * @property {WallTime} day
+ * @property {number|null} minutes from midnight; null in the month view and in the "all day" row
+ *
+ * @typedef {{ start: WallTime, end: WallTime, allDay: boolean }} Period
+ */
+
+/**
+ * Moves an event. In the month view and in the "all day" row, it keeps its time.
+ *
+ * @param {CalendarEvent} event
+ * @param {Slot} from where the event was grabbed
+ * @param {Slot} to
+ * @param {{ snap: number, defaultDuration: number }} options in minutes
+ * @returns {Period}
+ */
+export function movePeriod({ start, end, allDay }, from, to, options) {
+    const days = to.day - from.day;
+    if (from.minutes !== null && to.minutes === null) {
+        return { start: to.day, end: to.day + DAY, allDay: true };
+    }
+    if (from.minutes === null && to.minutes !== null && allDay) {
+        const first = Math.min(Math.floor(to.minutes / options.snap) * options.snap, DAY / MINUTE - options.snap);
+        const time = to.day + first * MINUTE;
+
+        return { start: time, end: time + options.defaultDuration * MINUTE, allDay: false };
+    }
+
+    let shift = days;
+    if (from.minutes !== null && to.minutes !== null) {
+        const day = startOfDay(start);
+        shift += shiftTime(start, to.minutes - from.minutes, options.snap, day, day + DAY - options.snap * MINUTE) - start;
+    }
+
+    return { start: start + shift, end: end + shift, allDay };
+}
+
+/**
+ * New dates of a whole series, from the ones of one of its occurrences. The day belongs to the rule: it cannot change.
+ *
+ * @param {CalendarEvent} occurrence
+ * @param {Period} period new dates of the occurrence
+ * @param {{ start: WallTime, end: WallTime }} series dates of the first occurrence
+ * @returns {Period|null} null when the day changes
+ */
+export function seriesPeriod(occurrence, { start, end, allDay }, series) {
+    const day = startOfDay(start);
+    if (day !== startOfDay(occurrence.start)) {
+        return null;
+    }
+    const first = startOfDay(series.start);
+    // An occurrence can be displayed one hour later, on the day when the clocks go forward: what the user did not change
+    // does not come from it
+    const sameStart = start === occurrence.start;
+
+    return {
+        start: sameStart ? series.start : first + start - day,
+        end: sameStart && end === occurrence.end ? series.end : first + end - day,
+        allDay,
+    };
+}
+
+/**
+ * Moves the end of an event: by days if it lasts all day, otherwise inside the day where it ends.
+ *
+ * @param {CalendarEvent} event
+ * @param {Slot} from
+ * @param {Slot} to
+ * @param {{ snap: number }} options
+ * @returns {Period}
+ */
+export function resizePeriod({ start, end, allDay }, from, to, options) {
+    if (allDay) {
+        return { start, end: Math.max(end + to.day - from.day, start + DAY), allDay };
+    }
+    const step = options.snap * MINUTE;
+    // The end is excluded: at midnight, the event still belongs to the day before
+    const day = startOfDay(end - 1);
+    const min = Math.max(start + step, day);
+    // From 24 hours, the event would leave the grid for the "all day" row
+    const max = Math.min(day + DAY, start + DAY - step);
+
+    return { start, end: shiftTime(end, to.minutes - from.minutes, options.snap, min, max), allDay };
+}
+
+/**
+ * Moves an event with an arrow of the keyboard, or changes its end. Like the mouse, it stays in the period shown.
+ *
+ * @param {Period} period
+ * @param {{ x: number, y: number, resize: boolean }} step x: days; y: weeks in the month view, otherwise steps of the grid;
+ *     to resize an event that lasts all day, y: days
+ * @param {{ days: WallTime[], isMonth: boolean, weekends: boolean, snap: number, defaultDuration: number }} options days:
+ *     all the days shown
+ * @returns {Period} the same dates when the event cannot go further
+ */
+export function stepPeriod(period, { x, y, resize }, options) {
+    const isTimed = !options.isMonth && !isLong(period);
+    const from = { day: 0, minutes: isTimed ? 0 : null };
+    /** @param {number} days */
+    const to = (days) => ({ day: days * DAY, minutes: isTimed ? y * options.snap : null });
+    const { days } = options;
+    if (resize) {
+        const next = isTimed || period.allDay ? resizePeriod(period, from, to(y), options) : period;
+
+        return next.end <= Math.max(period.end, days[days.length - 1] + DAY) ? next : period;
+    }
+
+    const weeks = options.isMonth ? y * 7 : 0;
+    let next = movePeriod(period, from, to(x + weeks), options);
+    if (x !== 0 && !options.weekends && !isWeekend(period.start)) {
+        // From Friday to Monday
+        for (let shift = x; isWeekend(next.start); next = movePeriod(period, from, to(shift), options)) {
+            shift += x;
+        }
+    }
+
+    return days.some((day) => next.start < day + DAY && next.end > day) ? next : period;
+}
+
+/**
+ * Slot chosen by the user: whole days in the month view and in the "all day" row, otherwise a time inside a day.
+ *
+ * @param {Slot} from where the pointer was pressed
+ * @param {Slot|null} to null for a click
+ * @param {{ snap: number, defaultDuration: number }} options in minutes
+ * @returns {Period}
+ */
+export function selectPeriod(from, to, options) {
+    if (from.minutes === null) {
+        const day = to?.day ?? from.day;
+
+        return { start: Math.min(from.day, day), end: Math.max(from.day, day) + DAY, allDay: true };
+    }
+    // The step under the pointer, and not the closest one: the slot starts above the pointer
+    const step = (minutes) => Math.min(Math.floor(minutes / options.snap) * options.snap, DAY / MINUTE - options.snap);
+    const first = step(Math.min(from.minutes, to?.minutes ?? from.minutes));
+    const last = to === null ? first + options.defaultDuration : step(Math.max(from.minutes, to.minutes)) + options.snap;
+
+    return { start: from.day + first * MINUTE, end: from.day + last * MINUTE, allDay: false };
+}
+
+/**
+ * Slot of the "New" button: the next hour if today is shown, otherwise the first day at the first hour shown.
+ *
+ * @param {WallTime[]} days
+ * @param {WallTime} now
+ * @param {{ scrollTime: string, defaultDuration: number }} options
+ * @returns {Period}
+ */
+export function nextPeriod(days, now, { scrollTime, defaultDuration }) {
+    const [hour, minute] = scrollTime.split(':').map(Number);
+    const start = days.includes(startOfDay(now))
+        ? (Math.floor(now / HOUR) + 1) * HOUR
+        : days[0] + hour * HOUR + minute * MINUTE;
+
+    return { start, end: start + defaultDuration * MINUTE, allDay: false };
+}
+
+/**
+ * Adds minutes and follows the grid, but a tiny gesture does not move an event that is not on the grid.
+ */
+function shiftTime(time, minutes, step, min, max) {
+    if (snap(minutes * MINUTE, step) === 0) {
+        return time;
+    }
+
+    return Math.min(Math.max(snap(time + minutes * MINUTE, step), min), max);
+}

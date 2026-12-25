@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {{ creno_calendar(events: path('meeting_events'), view: 'week') }}
+{% endblock %}

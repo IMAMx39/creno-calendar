@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creno, demo</title>
+<link rel="stylesheet" href="../assets/src/styles/creno.css">
+<style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f4f4f6; color: #18181b; }
+    main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+    form { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 24px; font-size: 14px; }
+    select { font: inherit; padding: 4px; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) body { background: #101012; color: #f4f4f5; } }
+    :root[data-theme='dark'] body { background: #101012; color: #f4f4f5; }
+</style>
+</head>
+<body>
+<main>
+    <!-- JavaScript core without Symfony. At the root of the repository: php -S localhost:8000, then open /demo/ -->
+    <form>
+        <label>Events <select name="events"><option>0</option><option selected>5</option><option>200</option></select></label>
+        <label>Language <select name="locale"><option>en</option><option>fr</option><option>de</option><option>ar</option></select></label>
+        <label>Theme <select name="theme"><option value="">automatic</option><option>light</option><option>dark</option></select></label>
+        <label>Views <select name="views"><option>month,week,day</option><option>week,day</option><option>month</option></select></label>
+        <label>Weekends <select name="weekends"><option>yes</option><option>no</option></select></label>
+    </form>
+    <div id="calendar"></div>
+</main>
+<script type="module">
+    import { Calendar } from '../assets/src/index.js';
+    import { DAY, HOUR, MINUTE, addDays, formatDate, formatDateTime, now, startOfMonth, startOfWeek } from '../assets/src/dates.js';
+
+    const form = document.querySelector('form');
+    const parameters = new URLSearchParams(location.search);
+    for (const field of form.elements) {
+        field.value = parameters.get(field.name) ?? field.value;
+    }
+    const timezone = 'Europe/Paris';
+    const french = {
+        calendar: 'Calendrier', today: 'Aujourd’hui', previous: 'Précédent', next: 'Suivant', month: 'Mois', week: 'Semaine', day: 'Jour',
+        allDay: 'Journée', moreOne: '+{count} autre', moreOther: '+{count} autres', new: 'Nouveau',
+    };
+
+    function createEvents(count) {
+        const time = now(timezone);
+        const monday = startOfWeek(time);
+        const at = (day, hour, minutes) => ({ start: formatDateTime(addDays(monday, day) + hour * HOUR), end: formatDateTime(addDays(monday, day) + hour * HOUR + minutes * MINUTE), allDay: false });
+        const days = (day, length) => ({ start: formatDate(addDays(monday, day)), end: formatDate(addDays(monday, day + length)), allDay: true });
+        const events = [
+            { title: 'Room 3: training', color: '#0f766e', url: '#training', ...days(1, 3) },
+            { title: 'Weekly meeting', url: '#meeting', description: 'Room 2', ...at(0, 9.5, 60) },
+            { title: 'Delivery', color: '#b45309', url: '#delivery', ...at(3, 10, 30) },
+            { title: 'Interview with a candidate', color: '#be185d', ...at(3, 10.25, 90) },
+            { title: 'Server maintenance', color: '#1d4ed8', url: '#maintenance', ...at(4, 22, 240) },
+        ];
+        // Always the same events, spread over the month
+        const colors = ['#4f46e5', '#0f766e', '#b45309', '#be185d', '#1d4ed8', 'green', '#7c3aed'];
+        const titles = ['Meeting', 'Haircut', 'Room 12: yoga class', 'Dentist', 'Call with the workshop', 'Vehicle inspection'];
+        let seed = 7;
+        const random = (max) => { seed = (seed * 16807) % 2147483647; return seed % max; };
+        while (events.length < count) {
+            const start = startOfMonth(time) + random(31) * DAY;
+            const long = random(12) === 0;
+            const hour = 8 * HOUR + random(44) * 15 * MINUTE;
+            events.push({
+                title: titles[random(titles.length)],
+                color: colors[random(colors.length)],
+                url: '#event',
+                allDay: long,
+                start: long ? formatDate(start) : formatDateTime(start + hour),
+                end: long ? formatDate(start + (1 + random(4)) * DAY) : formatDateTime(start + hour + (1 + random(8)) * 15 * MINUTE),
+            });
+        }
+
+        return events.slice(0, count).map((event, index) => ({ id: String(index), moveUrl: '#', ...event }));
+    }
+
+    let calendar;
+    function start() {
+        const { events: count, locale, theme, views, weekends } = Object.fromEntries(new FormData(form));
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = locale;
+        document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+        calendar?.destroy();
+        calendar = new Calendar(document.getElementById('calendar'), {
+            onChange: async (event, { start }) => {
+                // Like a server: slow, and closed on Sunday
+                await new Promise((resolve) => { setTimeout(resolve, 400); });
+                if (new Date(`${start.slice(0, 10)}T00:00:00Z`).getUTCDay() === 0) {
+                    calendar.showError('Closed on Sunday.', 'close');
+                    throw new Error('Closed');
+                }
+            },
+            onSelect: ({ start, end }) => {
+                const title = prompt(`${start} – ${end}`);
+                if (title) {
+                    events.push({ id: String(events.length), moveUrl: '#', title, start, end, allDay: start.length === 10 });
+                    calendar.setEvents(events);
+                }
+            },
+            timezone, locale, views: views.split(','), view: parameters.get('view') ?? undefined, weekends: weekends === 'yes', labels: locale === 'fr' ? french : {},
+        });
+        const events = createEvents(Number(count));
+        calendar.setEvents(events);
+    }
+    form.addEventListener('change', start);
+    start();
+</script>
+</body>
+</html>

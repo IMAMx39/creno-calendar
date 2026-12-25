@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1>New booking</h1>
+    {# In a whole page, the answer to the form must replace the page #}
+    <turbo-frame id="booking"{{ app.request.headers.has('Turbo-Frame') ? '' : ' target=_top' }}>
+        <form action="{{ app.request.requestUri }}" method="post">
+            {# PHP is in UTC and the calendar in Paris #}
+            <p id="slot">{{ range.start|date('Y-m-d H:i') }} {{ range.end|date('Y-m-d H:i') }}{{ range.allDay ? ' all day' }}</p>
+            {% if error %}<p role="alert">The title is required.</p>{% endif %}
+            <label>Title <input name="title" autofocus></label>
+            <button>Save</button>
+        </form>
+    </turbo-frame>
+{% endblock %}

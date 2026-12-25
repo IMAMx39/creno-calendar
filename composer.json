@@ -1,0 +1,47 @@
+{
+    "name": "imamx95/creno-calendar",
+    "description": "Month, week and day calendar for Symfony UX: drag and drop, no build step, no JavaScript dependency",
+    "type": "symfony-bundle",
+    "license": "MIT",
+    "keywords": ["symfony-ux", "calendar", "schedule", "planning", "agenda", "stimulus", "turbo", "asset-mapper"],
+    "authors": [{ "name": "Imam MAASSOU" }],
+    "require": {
+        "php": ">=8.2",
+        "symfony/framework-bundle": "^7.4.27 || ^8.2.2",
+        "symfony/stimulus-bundle": "^2.20 || ^3.0",
+        "symfony/translation-contracts": "^3.0",
+        "symfony/twig-bundle": "^7.4 || ^8.0",
+        "twig/twig": "^3.32.1"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^11.0",
+        "rlanvin/php-rrule": "^2.6 || ^3.0",
+        "symfony/asset-mapper": "^7.4 || ^8.0",
+        "symfony/browser-kit": "^7.4 || ^8.0",
+        "symfony/translation": "^7.4 || ^8.0",
+        "symfony/ux-live-component": "^2.36.5 || ^3.9.1",
+        "symfony/yaml": "^7.4 || ^8.0"
+    },
+    "conflict": {
+        "rlanvin/php-rrule": "<2.6",
+        "symfony/http-kernel": "<7.4.27 || >=8.0,<8.2.2"
+    },
+    "suggest": {
+        "imamx95/bip": "To show the error messages of the calendar as toasts",
+        "rlanvin/php-rrule": "To repeat events with Event::repeat()",
+        "symfony/translation": "To translate the interface labels",
+        "symfony/ux-turbo": "To open events in a Turbo Frame and answer a move with a Turbo Stream"
+    },
+    "autoload": {
+        "psr-4": { "Imamx95\\Creno\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Imamx95\\Creno\\Tests\\": "tests/" }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

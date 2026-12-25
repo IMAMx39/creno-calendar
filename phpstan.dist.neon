@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    ignoreErrors:
+        # Trait provided to applications: only used in their controllers (covered by the integration tests)
+        - identifier: trait.unused
+          path: src/Controller/CalendarTrait.php

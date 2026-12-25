@@ -1,0 +1,40 @@
+{
+    "name": "@imamx95/creno-calendar",
+    "description": "Month, week and day calendar for Symfony UX",
+    "version": "0.1.0",
+    "license": "MIT",
+    "type": "module",
+    "main": "src/index.js",
+    "files": ["src"],
+    "symfony": {
+        "controllers": {
+            "calendar": {
+                "main": "src/controllers/calendar_controller.js",
+                "webpackMode": "eager",
+                "fetch": "eager",
+                "enabled": true,
+                "autoimport": {
+                    "@imamx95/creno-calendar/styles/creno.css": true
+                }
+            }
+        },
+        "importmap": {
+            "@hotwired/stimulus": "^3.0.0",
+            "@imamx95/creno-calendar": "path:%PACKAGE%/src/index.js"
+        }
+    },
+    "peerDependencies": {
+        "@hotwired/stimulus": "^3.0.0"
+    },
+    "devDependencies": {
+        "@hotwired/stimulus": "^3.2.2",
+        "@hotwired/turbo": "^8.0.23",
+        "@playwright/test": "^1.66.0",
+        "jsdom": "^26.0.0",
+        "vitest": "^5.1.2"
+    },
+    "scripts": {
+        "test": "vitest run",
+        "test:e2e": "playwright test"
+    }
+}

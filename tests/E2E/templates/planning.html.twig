@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <p>Displays: <span id="displays">{{ displays }}</span></p>
+    <form action="{{ path('add') }}" method="post"><button>Add</button> <span id="answer"></span></form>
+    <form action="{{ path('other') }}" data-turbo-frame="search"><button>Search</button></form>
+    <turbo-frame id="search"></turbo-frame>
+    {{ creno_calendar(events: path('events', mode ? {mode} : {}), weekends: weekends, create_url: path('new'), frame: frame) }}
+    {% if plainDialog %}
+        <turbo-frame id="booking"></turbo-frame>
+    {% else %}
+        <dialog><turbo-frame id="booking"></turbo-frame></dialog>
+    {% endif %}
+{% endblock %}

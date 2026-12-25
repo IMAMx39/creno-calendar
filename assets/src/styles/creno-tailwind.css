@@ -1,0 +1,53 @@
+/*
+ * Creno: Tailwind CSS 4 theme.
+ * In addition to creno.css, in any order: import '@imamx95/creno-calendar/styles/creno-tailwind.css';
+ *
+ * The calendar uses the variables of the Tailwind theme (--radius-xl, --radius-lg, --color-*): a @theme that changes
+ * them also changes Creno. A fallback value applies when Tailwind did not generate the variable: it only generates those
+ * it sees in use, unless they are declared with "@theme static". The font is the one of the page.
+ *
+ * Dark mode: the Tailwind default (prefers-color-scheme), forced by the dark class or data-theme="dark" on <html>,
+ * canceled by the light class or data-theme="light".
+ * The variables are set on the calendar with zero specificity:
+ * .creno-calendar { --creno-radius: 0; } is enough to change one of them.
+ */
+
+:where(.creno-calendar) {
+    --creno-radius: var(--radius-xl, 0.75rem);
+    --creno-button-radius: var(--radius-lg, 0.5rem);
+    --creno-surface: var(--color-white, #ffffff);
+    --creno-subtle: var(--color-zinc-50, #fafafa);
+    --creno-text: var(--color-zinc-900, #18181b);
+    --creno-muted: var(--color-zinc-600, #52525b);
+    --creno-border: var(--color-zinc-200, #e4e4e7);
+    --creno-accent: var(--color-indigo-600, #4f46e5);
+    --creno-accent-contrast: var(--color-white, #ffffff);
+    --creno-danger: var(--color-red-600, #dc2626);
+    --creno-event-tint: 16%;
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(html:not(.light, [data-theme='light'])) :where(.creno-calendar) {
+        --creno-surface: var(--color-zinc-900, #18181b);
+        --creno-subtle: var(--color-zinc-950, #09090b);
+        --creno-text: var(--color-zinc-100, #f4f4f5);
+        --creno-muted: var(--color-zinc-400, #a1a1aa);
+        --creno-border: var(--color-zinc-700, #3f3f46);
+        --creno-accent: var(--color-indigo-400, #818cf8);
+        --creno-accent-contrast: var(--color-zinc-950, #09090b);
+        --creno-danger: var(--color-red-400, #f87171);
+        --creno-event-tint: 30%;
+    }
+}
+
+:where(html.dark, html[data-theme='dark']) :where(.creno-calendar) {
+    --creno-surface: var(--color-zinc-900, #18181b);
+    --creno-subtle: var(--color-zinc-950, #09090b);
+    --creno-text: var(--color-zinc-100, #f4f4f5);
+    --creno-muted: var(--color-zinc-400, #a1a1aa);
+    --creno-border: var(--color-zinc-700, #3f3f46);
+    --creno-accent: var(--color-indigo-400, #818cf8);
+    --creno-accent-contrast: var(--color-zinc-950, #09090b);
+    --creno-danger: var(--color-red-400, #f87171);
+    --creno-event-tint: 30%;
+}

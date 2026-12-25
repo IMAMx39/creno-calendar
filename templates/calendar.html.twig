@@ -1,0 +1,12 @@
+{#
+    Rendered by {{ creno_calendar(…) }}. The Stimulus controller draws the calendar inside.
+    data-live-ignore: a Live Component must not erase what was drawn when it renders again.
+#}
+<div
+    class="creno-calendar"
+    role="region"
+    aria-label="{{ label }}"
+    data-live-ignore
+    data-controller="imamx95--creno-calendar--calendar"
+    data-imamx95--creno-calendar--calendar-options-value="{{ options|json_encode }}"
+></div>

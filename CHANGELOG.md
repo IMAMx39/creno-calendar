@@ -1,0 +1,58 @@
+# Changelog
+
+The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
+
+## Unreleased
+
+### Added
+
+- `CrenoBundle` and its `creno` configuration: `timezone`, `views`, `view`, `first_day`, `weekends`, `scroll_time`,
+  `snap` and `default_duration`.
+- `Event`, an immutable calendar event: `create()`, `allDay()`, `description()`, `color()`, `url()` and `movable()`.
+- `CalendarRange` and `EventChange`, with dates in the default time zone of PHP, ready for Doctrine.
+- Conversion of the dates between PHP and the calendar, including daylight saving time and all-day events.
+- `CalendarRange` as a controller argument, read from the URL and limited to 366 days. It can be optional.
+- `EventChange` as a controller argument, read from the request body (form or JSON). It protects the action against the
+  requests of other sites (CSRF) without a session.
+- `CalendarTrait`: `calendarEvents()`, `acceptChange()` and `rejectChange()`, with a translatable message.
+- `creno_calendar()` Twig function: `events`, `create_url`, `view`, `frame`, and the options of the configuration except
+  `timezone`. An invalid option is explained in the error message.
+- Interface labels in German, English, Spanish, French, Italian, Dutch and Portuguese.
+- Date and layout calculations in JavaScript, independent of the time zone of the browser: views, navigation, rows of the
+  month and overlapping events.
+- `Calendar`, the JavaScript core: read-only month, week and day views, toolbar, "all day" row, "+2 more" and current time.
+  It works without Symfony, see `demo/index.html`.
+- `creno.css`: light and dark themes, small layout based on the width of the calendar, right-to-left languages, and
+  `--creno-*` variables. Its layers stay inside the calendar, under any bar of the page that has a `z-index`.
+- Stimulus controller: the calendar loads the events of the period shown, and offers to try again after an error. It tells
+  when the session has expired.
+- `creno:refresh` event on `window`, to load the events again. They are also loaded again after a Turbo form that saves.
+- Turbo and Live Components: the calendar survives the cache, the morphing and the new renderings, and the "back" button
+  finds the same period again.
+- Drag and drop with the mouse, or with a finger after a long press: the events that have `movable()` change day, time and
+  duration, and go to the "all day" row and back. Escape cancels.
+- A move is shown right away, then saved. When the controller refuses it, or when the request fails, the event goes back to
+  its place and the message is shown by Bip if it is on the page, otherwise in the calendar.
+- New events: a click or a drag on an empty place opens `create_url` with the chosen slot, read by `CalendarRange` in PHP. A
+  "New" button does the same with the keyboard.
+- `frame` option: the form and the events open in a Turbo Frame. If it is in a `<dialog>`, the dialog opens with the page and
+  closes once the form is saved, also with the dialogs of Bip.
+- `creno:select`, `creno:event:click` and `creno:event:change` DOM events, which the page can cancel.
+- Keyboard: Alt and the arrows move an event, Alt, Shift and up or down change its duration, and it is saved when Alt is
+  released. An event without `url()` is a button. Screen readers announce the moves.
+- `creno-bootstrap.css` and `creno-tailwind.css`: themes that follow the colors, the corners and the dark mode of Bootstrap 5.3
+  and Tailwind CSS 4. `--creno-button-radius` variable.
+- `CalendarResource` (a room, a person, a vehicle…): `create()` and `color()`, given to `creno_calendar(resources: …)`.
+  `Event::resource()` tells what an event takes up, and `$change->resource` and `$range->resource` give the id back to the
+  controller, which must check it.
+- Day view with one column for each resource: an event changes resource with the mouse, a finger or the keyboard, and a new
+  event receives the resource of its column. With many resources, the names and the hours stay visible.
+- "Resources" button, to show only some of them in all the views.
+- `Event::repeat()`: recurring events with an iCalendar rule (`FREQ=WEEKLY;BYDAY=MO`) and exceptions. They keep their time when
+  the clocks change. It needs the `rlanvin/php-rrule` package, and the period given to `calendarEvents($events, $range)`.
+- Moving a recurring event asks whether the change is for this event only, or for the whole series. `$change->occurrence` tells
+  it to the controller.
+- The assets are exposed to AssetMapper as `@imamx95/creno-calendar`.
+- [Creno Lab](https://github.com/IMAMx39/creno-lab), a demo application with every feature and its code.
+- Documentation in English and in French, with a complete Doctrine example, resources, recurring events and a comparison with
+  the other calendars.

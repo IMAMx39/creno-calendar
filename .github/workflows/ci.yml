@@ -1,0 +1,102 @@
+name: CI
+
+on:
+    push:
+        branches: [main, dev, 'feat/**']
+    pull_request:
+
+jobs:
+    php:
+        name: PHP ${{ matrix.php }} / Symfony ${{ matrix.symfony }}${{ matrix.dependencies == 'lowest' && ' / versions minimales' || '' }}
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.2', '8.3', '8.4', '8.5']
+                symfony: ['7.4.*', '8.*']
+                dependencies: ['highest']
+                exclude:
+                    # Symfony 8 demande PHP 8.4 ou plus
+                    - php: '8.2'
+                      symfony: '8.*'
+                    - php: '8.3'
+                      symfony: '8.*'
+                include:
+                    # Les plus vieilles versions acceptées par composer.json (Symfony 7.4.27, Symfony UX 2.20, Twig 3.32.1…)
+                    - php: '8.2'
+                      symfony: '7.4.*'
+                      dependencies: 'lowest'
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  tools: flex
+            - name: Installer les dépendances
+              env:
+                  SYMFONY_REQUIRE: ${{ matrix.symfony }}
+              run: composer update --no-interaction --prefer-dist ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
+            - run: vendor/bin/phpunit
+            # Analyse statique sur les versions récentes seulement : les annotations de types des vieilles
+            # versions (symfony/config 7.4.0…) donnent de fausses erreurs, alors que les tests passent
+            - run: vendor/bin/phpstan analyse --no-progress
+              if: matrix.dependencies != 'lowest'
+
+    style:
+        name: Style de code (PHP-CS-Fixer)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  # Version minimale du projet : l'outil n'y propose rien qu'elle ne supporte pas
+                  php-version: '8.2'
+            - run: composer update --no-interaction --prefer-dist
+            - run: vendor/bin/php-cs-fixer check --diff
+
+    js:
+        name: JavaScript
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: assets
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - run: npm install
+            - run: npm test
+
+    e2e:
+        name: Bout en bout (Playwright)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  tools: flex
+            - name: Installer les dépendances PHP
+              env:
+                  SYMFONY_REQUIRE: '8.*'
+              run: composer update --no-interaction --prefer-dist
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - name: Installer les dépendances JS et Chromium
+              working-directory: assets
+              run: |
+                  npm install
+                  npx playwright install --with-deps chromium
+            - name: Lancer les tests
+              working-directory: assets
+              run: npm run test:e2e
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: playwright-report
+                  path: |
+                      assets/playwright-report/
+                      assets/test-results/
+                  retention-days: 7

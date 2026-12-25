@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thank you for the report. For a security problem, please use the [private form](https://github.com/IMAMx39/creno-calendar/security/advisories/new) instead.
+    - type: textarea
+      id: description
+      attributes:
+          label: What happens?
+          description: What you see, and what you expected instead. A screenshot or a short video helps.
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          description: The shortest code that shows the problem (controller, template, configuration), then what to click.
+      validations:
+          required: true
+    - type: input
+      id: creno
+      attributes:
+          label: Creno version
+          description: composer show imamx95/creno-calendar
+          placeholder: 0.1.0
+      validations:
+          required: true
+    - type: input
+      id: symfony
+      attributes:
+          label: Symfony and PHP versions
+          description: bin/console about
+          placeholder: Symfony 8.2, PHP 8.4
+      validations:
+          required: true
+    - type: input
+      id: timezones
+      attributes:
+          label: Time zones, for a problem of dates
+          description: The one of PHP (bin/console about), the "timezone" option of Creno, and the one of your computer
+          placeholder: PHP UTC, Creno Europe/Paris, computer America/New_York
+    - type: input
+      id: front
+      attributes:
+          label: Turbo version and browser
+          placeholder: Turbo 8.0.23, Firefox 140
+    - type: textarea
+      id: logs
+      attributes:
+          label: Errors
+          description: Messages from the browser console or from the Symfony log, if any.
+          render: text

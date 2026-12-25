@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <file source-language="en" target-language="nl" datatype="plaintext" original="file.ext">
+        <body>
+            <trans-unit id="creno.calendar">
+                <source>creno.calendar</source>
+                <target>Kalender</target>
+            </trans-unit>
+            <trans-unit id="creno.today">
+                <source>creno.today</source>
+                <target>Vandaag</target>
+            </trans-unit>
+            <trans-unit id="creno.previous">
+                <source>creno.previous</source>
+                <target>Vorige</target>
+            </trans-unit>
+            <trans-unit id="creno.next">
+                <source>creno.next</source>
+                <target>Volgende</target>
+            </trans-unit>
+            <trans-unit id="creno.month">
+                <source>creno.month</source>
+                <target>Maand</target>
+            </trans-unit>
+            <trans-unit id="creno.week">
+                <source>creno.week</source>
+                <target>Week</target>
+            </trans-unit>
+            <trans-unit id="creno.day">
+                <source>creno.day</source>
+                <target>Dag</target>
+            </trans-unit>
+            <trans-unit id="creno.all_day">
+                <source>creno.all_day</source>
+                <target>Hele dag</target>
+            </trans-unit>
+            <trans-unit id="creno.resources">
+                <source>creno.resources</source>
+                <target>Middelen</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.all">
+                <source>creno.resources.all</source>
+                <target>Alle</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.none">
+                <source>creno.resources.none</source>
+                <target>Zonder middel</target>
+            </trans-unit>
+            <trans-unit id="creno.more.one">
+                <source>creno.more.one</source>
+                <target>+{count} meer</target>
+            </trans-unit>
+            <trans-unit id="creno.more.other">
+                <source>creno.more.other</source>
+                <target>+{count} meer</target>
+            </trans-unit>
+            <trans-unit id="creno.new">
+                <source>creno.new</source>
+                <target>Nieuw</target>
+            </trans-unit>
+            <trans-unit id="creno.repeats">
+                <source>creno.repeats</source>
+                <target>Wordt herhaald</target>
+            </trans-unit>
+            <trans-unit id="creno.series">
+                <source>creno.series</source>
+                <target>Terugkerende afspraak verplaatsen</target>
+            </trans-unit>
+            <trans-unit id="creno.series.one">
+                <source>creno.series.one</source>
+                <target>Alleen deze afspraak</target>
+            </trans-unit>
+            <trans-unit id="creno.series.all">
+                <source>creno.series.all</source>
+                <target>De hele reeks</target>
+            </trans-unit>
+            <trans-unit id="creno.series.same_day">
+                <source>creno.series.same_day</source>
+                <target>Alleen deze afspraak kan naar een andere dag.</target>
+            </trans-unit>
+            <trans-unit id="creno.cancel">
+                <source>creno.cancel</source>
+                <target>Annuleren</target>
+            </trans-unit>
+            <trans-unit id="creno.move.help">
+                <source>creno.move.help</source>
+                <target>Alt en de pijltjes verplaatsen de afspraak. Alt, Shift en omhoog of omlaag wijzigen de duur.</target>
+            </trans-unit>
+            <trans-unit id="creno.move.saved">
+                <source>creno.move.saved</source>
+                <target>Opgeslagen: {event}</target>
+            </trans-unit>
+            <trans-unit id="creno.move.canceled">
+                <source>creno.move.canceled</source>
+                <target>Verplaatsen geannuleerd</target>
+            </trans-unit>
+            <trans-unit id="creno.loading">
+                <source>creno.loading</source>
+                <target>Laden…</target>
+            </trans-unit>
+            <trans-unit id="creno.retry">
+                <source>creno.retry</source>
+                <target>Opnieuw proberen</target>
+            </trans-unit>
+            <trans-unit id="creno.close">
+                <source>creno.close</source>
+                <target>Sluiten</target>
+            </trans-unit>
+            <trans-unit id="creno.error.load">
+                <source>creno.error.load</source>
+                <target>De afspraken konden niet worden geladen.</target>
+            </trans-unit>
+            <trans-unit id="creno.error.save">
+                <source>creno.error.save</source>
+                <target>De wijziging kon niet worden opgeslagen.</target>
+            </trans-unit>
+            <trans-unit id="creno.error.session_expired">
+                <source>creno.error.session_expired</source>
+                <target>Uw sessie is verlopen. Log opnieuw in.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

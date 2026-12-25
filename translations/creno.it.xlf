@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <file source-language="en" target-language="it" datatype="plaintext" original="file.ext">
+        <body>
+            <trans-unit id="creno.calendar">
+                <source>creno.calendar</source>
+                <target>Calendario</target>
+            </trans-unit>
+            <trans-unit id="creno.today">
+                <source>creno.today</source>
+                <target>Oggi</target>
+            </trans-unit>
+            <trans-unit id="creno.previous">
+                <source>creno.previous</source>
+                <target>Precedente</target>
+            </trans-unit>
+            <trans-unit id="creno.next">
+                <source>creno.next</source>
+                <target>Successivo</target>
+            </trans-unit>
+            <trans-unit id="creno.month">
+                <source>creno.month</source>
+                <target>Mese</target>
+            </trans-unit>
+            <trans-unit id="creno.week">
+                <source>creno.week</source>
+                <target>Settimana</target>
+            </trans-unit>
+            <trans-unit id="creno.day">
+                <source>creno.day</source>
+                <target>Giorno</target>
+            </trans-unit>
+            <trans-unit id="creno.all_day">
+                <source>creno.all_day</source>
+                <target>Tutto il giorno</target>
+            </trans-unit>
+            <trans-unit id="creno.resources">
+                <source>creno.resources</source>
+                <target>Risorse</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.all">
+                <source>creno.resources.all</source>
+                <target>Tutte</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.none">
+                <source>creno.resources.none</source>
+                <target>Senza risorsa</target>
+            </trans-unit>
+            <trans-unit id="creno.more.one">
+                <source>creno.more.one</source>
+                <target>+{count} altro</target>
+            </trans-unit>
+            <trans-unit id="creno.more.other">
+                <source>creno.more.other</source>
+                <target>+{count} altri</target>
+            </trans-unit>
+            <trans-unit id="creno.new">
+                <source>creno.new</source>
+                <target>Nuovo</target>
+            </trans-unit>
+            <trans-unit id="creno.repeats">
+                <source>creno.repeats</source>
+                <target>Si ripete</target>
+            </trans-unit>
+            <trans-unit id="creno.series">
+                <source>creno.series</source>
+                <target>Spostare un evento ricorrente</target>
+            </trans-unit>
+            <trans-unit id="creno.series.one">
+                <source>creno.series.one</source>
+                <target>Solo questo evento</target>
+            </trans-unit>
+            <trans-unit id="creno.series.all">
+                <source>creno.series.all</source>
+                <target>Tutta la serie</target>
+            </trans-unit>
+            <trans-unit id="creno.series.same_day">
+                <source>creno.series.same_day</source>
+                <target>Solo questo evento può cambiare giorno.</target>
+            </trans-unit>
+            <trans-unit id="creno.cancel">
+                <source>creno.cancel</source>
+                <target>Annulla</target>
+            </trans-unit>
+            <trans-unit id="creno.move.help">
+                <source>creno.move.help</source>
+                <target>Alt e le frecce spostano l’evento. Alt, Maiusc e su o giù ne cambiano la durata.</target>
+            </trans-unit>
+            <trans-unit id="creno.move.saved">
+                <source>creno.move.saved</source>
+                <target>Salvato: {event}</target>
+            </trans-unit>
+            <trans-unit id="creno.move.canceled">
+                <source>creno.move.canceled</source>
+                <target>Spostamento annullato</target>
+            </trans-unit>
+            <trans-unit id="creno.loading">
+                <source>creno.loading</source>
+                <target>Caricamento…</target>
+            </trans-unit>
+            <trans-unit id="creno.retry">
+                <source>creno.retry</source>
+                <target>Riprova</target>
+            </trans-unit>
+            <trans-unit id="creno.close">
+                <source>creno.close</source>
+                <target>Chiudi</target>
+            </trans-unit>
+            <trans-unit id="creno.error.load">
+                <source>creno.error.load</source>
+                <target>Impossibile caricare gli eventi.</target>
+            </trans-unit>
+            <trans-unit id="creno.error.save">
+                <source>creno.error.save</source>
+                <target>Impossibile salvare la modifica.</target>
+            </trans-unit>
+            <trans-unit id="creno.error.session_expired">
+                <source>creno.error.session_expired</source>
+                <target>La sessione è scaduta. Effettua di nuovo l’accesso.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

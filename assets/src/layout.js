@@ -1,0 +1,179 @@
+import { DAY, MINUTE } from './dates.js';
+
+/**
+ * Places the events, without displaying anything: pure functions, which never change the events.
+ *
+ * @typedef {import('./dates.js').WallTime} WallTime
+ *
+ * @typedef {object} CalendarEvent
+ * @property {string} id
+ * @property {WallTime} start
+ * @property {WallTime} end excluded
+ * @property {boolean} allDay
+ *
+ * @typedef {object} RowSegment part of an event inside a row of days
+ * @property {CalendarEvent} event
+ * @property {number} row line inside the row of days, from 0
+ * @property {number} column first day, from 0
+ * @property {number} span number of days
+ * @property {boolean} isStart whether the event starts here, and not before
+ * @property {boolean} isEnd whether the event ends here, and not after
+ *
+ * @typedef {object} ColumnSegment part of an event inside a day
+ * @property {CalendarEvent} event
+ * @property {number} top minutes from midnight
+ * @property {number} height minutes
+ * @property {number} column from 0
+ * @property {number} span number of columns
+ * @property {number} columns number of columns that share the width
+ * @property {boolean} isStart whether the event starts on this day, and not before
+ * @property {boolean} isEnd whether the event ends on this day, and not after
+ */
+
+const DAY_MINUTES = DAY / MINUTE;
+
+/**
+ * Whether the event goes to the "all day" row of the week and day views.
+ *
+ * @param {CalendarEvent} event
+ * @returns {boolean}
+ */
+export function isLong(event) {
+    return event.allDay || event.end - event.start >= DAY;
+}
+
+/**
+ * Rows of the month view, and "all day" row of the other views.
+ *
+ * An event keeps the same line on all its days. Beyond maxRows, it is hidden and counted on each of its days ("+2 more").
+ *
+ * @param {CalendarEvent[]} events
+ * @param {WallTime[]} days days of the row, in order; the hidden weekends are missing
+ * @param {number} [maxRows]
+ * @returns {{ segments: RowSegment[], hidden: number[] }} hidden: number of hidden events for each day
+ */
+export function layoutRows(events, days, maxRows = Infinity) {
+    const segments = [];
+    for (const event of events) {
+        const column = days.findIndex((day) => isOnDay(event, day));
+        if (column !== -1) {
+            const last = days.findLastIndex((day) => isOnDay(event, day));
+            segments.push({ event, row: 0, column, span: last - column + 1, ...edges(event, days[column], days[last]) });
+        }
+    }
+    segments.sort((a, b) => a.column - b.column
+        || b.span - a.span
+        || Number(isLong(b.event)) - Number(isLong(a.event))
+        || compareEvents(a.event, b.event));
+
+    const hidden = days.map(() => 0);
+    /** @type {number[]} first free column of each line */
+    const lines = [];
+    const visible = segments.filter((segment) => {
+        const { column, span } = segment;
+        const free = lines.findIndex((end) => end <= column);
+        segment.row = free === -1 ? lines.length : free;
+        lines[segment.row] = column + span;
+        if (segment.row < maxRows) {
+            return true;
+        }
+        for (let index = column; index < column + span; index++) {
+            hidden[index]++;
+        }
+
+        return false;
+    });
+
+    return { segments: visible, hidden };
+}
+
+/**
+ * Events of a day in the time grid, side by side when they overlap. The long ones are left to layoutRows().
+ *
+ * @param {CalendarEvent[]} events
+ * @param {WallTime} day
+ * @param {number} [minMinutes] a shorter event takes this height, to stay readable
+ * @returns {ColumnSegment[]}
+ */
+export function layoutColumns(events, day, minMinutes = 30) {
+    const segments = events
+        .filter((event) => !isLong(event) && isOnDay(event, day))
+        .map((event) => {
+            const start = Math.max(0, (event.start - day) / MINUTE);
+            const height = Math.max(minMinutes, Math.min(DAY_MINUTES, (event.end - day) / MINUTE) - start);
+
+            // At the end of the day, a short event moves up instead of leaving the grid
+            return { event, top: Math.min(start, DAY_MINUTES - height), height, column: 0, span: 1, columns: 1, ...edges(event, day, day) };
+        })
+        .sort((a, b) => a.top - b.top || b.height - a.height || compareEvents(a.event, b.event));
+
+    /** @type {ColumnSegment[][]} columns of the current group of events, which overlap one after the other */
+    let group = [];
+    let groupEnd = 0;
+    for (const segment of segments) {
+        if (segment.top >= groupEnd) {
+            shareWidth(group);
+            group = [];
+        }
+        const free = group.findIndex((column) => bottom(column[column.length - 1]) <= segment.top);
+        segment.column = free === -1 ? group.length : free;
+        (group[segment.column] ??= []).push(segment);
+        groupEnd = Math.max(groupEnd, bottom(segment));
+    }
+    shareWidth(group);
+
+    return segments;
+}
+
+/**
+ * Same width for all the columns; an event takes the free columns on its right.
+ *
+ * @param {ColumnSegment[][]} group
+ */
+function shareWidth(group) {
+    for (const segment of group.flat()) {
+        segment.columns = group.length;
+        const blocked = group.findIndex((column, index) => index > segment.column
+            && column.some((other) => other.top < bottom(segment) && segment.top < bottom(other)));
+        segment.span = (blocked === -1 ? group.length : blocked) - segment.column;
+    }
+}
+
+/** @param {ColumnSegment} segment */
+function bottom(segment) {
+    return segment.top + segment.height;
+}
+
+/**
+ * The end is excluded: an event that ends at midnight is not on the next day. An event without a duration is on one day.
+ *
+ * @param {CalendarEvent} event
+ * @param {WallTime} day
+ */
+function isOnDay(event, day) {
+    return event.start < day + DAY && lastInstant(event) >= day;
+}
+
+/** @param {CalendarEvent} event */
+function lastInstant(event) {
+    return Math.max(event.start, event.end - 1);
+}
+
+/**
+ * @param {CalendarEvent} event
+ * @param {WallTime} firstDay
+ * @param {WallTime} lastDay
+ */
+function edges(event, firstDay, lastDay) {
+    return { isStart: event.start >= firstDay, isEnd: lastInstant(event) < lastDay + DAY };
+}
+
+/**
+ * The id comes last, so that the events do not swap places when they are reloaded.
+ *
+ * @param {CalendarEvent} a
+ * @param {CalendarEvent} b
+ */
+function compareEvents(a, b) {
+    return a.start - b.start || b.end - a.end || (a.id < b.id ? -1 : Number(a.id > b.id));
+}

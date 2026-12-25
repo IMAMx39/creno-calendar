@@ -1,0 +1,826 @@
+<p align="center">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+        <img src="docs/images/logo.svg" alt="Creno" width="260">
+    </picture>
+</p>
+
+# Creno Calendar
+
+[English](README.md) · **Français**
+
+**Le calendrier fait pour Symfony : vues mois, semaine et jour, avec un glisser-déposer enregistré par vos contrôleurs.**
+
+Vous écrivez du PHP et du Twig. Pas de JavaScript, pas d'étape de build, pas de table à créer.
+
+[![Version](https://img.shields.io/packagist/v/imamx95/creno-calendar.svg)](https://packagist.org/packages/imamx95/creno-calendar)
+[![PHP](https://img.shields.io/packagist/dependency-v/imamx95/creno-calendar/php.svg)](https://packagist.org/packages/imamx95/creno-calendar)
+[![Licence](https://img.shields.io/packagist/l/imamx95/creno-calendar.svg)](LICENSE)
+[![CI](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IMAMx39/creno-calendar/actions/workflows/ci.yml)
+
+<picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/week.png">
+    <img src="docs/images/demo.gif" alt="Vue semaine d'un planning de salles : une réservation est déplacée vers un autre jour, une autre est refusée et revient à sa place avec un message, puis un créneau est tracé et un formulaire crée une réservation" width="800">
+</picture>
+
+```php
+#[Route('/bookings/{id}/move', name: 'booking_move', methods: ['POST'])]
+public function move(Booking $booking, EventChange $change): Response
+{
+    if ($this->isRoomTaken($booking, $change->start, $change->end)) {
+        return $this->rejectChange('Cette salle est déjà prise.'); // l'événement revient à sa place
+    }
+    // enregistrer $change->start et $change->end
+
+    return $this->acceptChange();
+}
+```
+
+> **État : 0.1.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
+> [CHANGELOG](CHANGELOG.md) (en anglais).
+
+## Sommaire
+
+- [Votre premier calendrier](#votre-premier-calendrier)
+- [Essayer : Creno Lab](#essayer--creno-lab)
+- [Pourquoi Creno ?](#pourquoi-creno-)
+- [Prérequis](#prérequis) et [installation sans Flex](#installation-sans-flex)
+- [Un exemple complet avec Doctrine](#un-exemple-complet-avec-doctrine)
+- [Les événements](#les-événements)
+- [Déplacer un événement](#déplacer-un-événement)
+- [Créer et ouvrir un événement](#créer-et-ouvrir-un-événement)
+- [Salles, personnes, véhicules](#salles-personnes-véhicules)
+- [Les événements répétés](#les-événements-répétés)
+- [Les journées entières](#les-journées-entières)
+- [Les fuseaux horaires](#les-fuseaux-horaires)
+- [La sécurité](#la-sécurité)
+- [Clavier, tactile et lecteurs d'écran](#clavier-tactile-et-lecteurs-décran)
+- [Les événements JavaScript](#les-événements-javascript)
+- [Turbo, Live Components et Bip](#turbo-live-components-et-bip)
+- [Configuration](#configuration)
+- [Changer l'apparence](#changer-lapparence)
+- [Traduction](#traduction)
+- [Nombre d'événements](#nombre-dévénements)
+- [Contribuer](#contribuer)
+
+## Votre premier calendrier
+
+Il faut une application Symfony avec AssetMapper, comme celle que crée `symfony new mon_app --webapp`.
+
+**1.** Installez le bundle. Symfony Flex l'active et enregistre son contrôleur Stimulus :
+
+```bash
+composer require imamx95/creno-calendar
+```
+
+**2.** Créez un contrôleur avec une page et les événements à afficher :
+
+```php
+// src/Controller/PlanningController.php
+namespace App\Controller;
+
+use Imamx95\Creno\Calendar\CalendarRange;
+use Imamx95\Creno\Calendar\Event;
+use Imamx95\Creno\Controller\CalendarTrait;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class PlanningController extends AbstractController
+{
+    use CalendarTrait;
+
+    #[Route('/planning', name: 'planning')]
+    public function index(): Response
+    {
+        return $this->render('planning/index.html.twig');
+    }
+
+    #[Route('/planning/events', name: 'planning_events')]
+    public function events(CalendarRange $range): Response
+    {
+        return $this->calendarEvents([
+            Event::create(1, 'Réunion', new \DateTimeImmutable('today 10:00'), new \DateTimeImmutable('today 11:30')),
+            Event::allDay(2, 'Vacances', new \DateTimeImmutable('tomorrow'), new \DateTimeImmutable('+3 days'))->color('green'),
+        ]);
+    }
+}
+```
+
+**3.** Affichez le calendrier dans le gabarit :
+
+```twig
+{# templates/planning/index.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {{ creno_calendar(events: path('planning_events')) }}
+{% endblock %}
+```
+
+Ouvrez `/planning` : le calendrier affiche vos deux événements. Pour les lire dans votre base, les déplacer et en créer,
+suivez l'[exemple complet](#un-exemple-complet-avec-doctrine).
+
+## Essayer : Creno Lab
+
+[Creno Lab](https://github.com/IMAMx39/creno-lab) est une application Symfony 8 qui montre Creno en action : déplacements et
+refus, formulaires dans un dialogue, une colonne par salle ou par personne, événements répétés, thèmes, fuseaux horaires et
+tests. Chaque page a un calendrier à essayer et, dessous, le code qui s'exécute.
+
+Pour le lancer sur votre machine :
+
+```bash
+git clone https://github.com/IMAMx39/creno-lab.git && cd creno-lab
+composer install
+symfony serve -d
+```
+
+Ouvrez ensuite http://127.0.0.1:8000. Il faut PHP 8.4 ou plus, Composer et la [CLI Symfony](https://symfony.com/download). Il
+n'y a pas de base de données : vos changements restent dans votre session.
+
+## Pourquoi Creno ?
+
+- **Un déplacement est enregistré par PHP, et PHP peut le refuser.** Les nouvelles dates sont un argument de votre
+  contrôleur. Un refus remet l'événement à sa place et affiche votre message.
+- **Aucun JavaScript à écrire.** Un appel Twig, des modules ES natifs, et Stimulus pour seule dépendance JavaScript.
+- **Vos entités restent les vôtres.** Aucune table, aucune interface, aucun formulaire et aucun système de droits imposés.
+  Doctrine est facultatif.
+- **Une colonne par salle ou par personne**, gratuitement. Changer un événement de colonne change sa salle.
+- **Des événements répétés**, avec les règles d'iCalendar. Un déplacement demande : cet événement seulement, ou toute la
+  série ?
+- **Des dates fiables.** Le fuseau du navigateur ne change jamais un événement. Les changements d'heure et les journées
+  entières sont testés.
+- **Clavier et tactile compris**, thèmes clair et sombre, thèmes Bootstrap 5.3 et Tailwind CSS 4, 7 langues.
+
+| | Creno | FullCalendar avec [`tattali/calendar-bundle`](https://github.com/tattali/CalendarBundle) | [`jean-sebastien-christophe/ux-calendar-bundle`](https://github.com/JsD3v/ux-calendar-bundle) | [`survos/ux-calendar-bundle`](https://github.com/survos/ux-calendar-bundle) |
+|---|---|---|---|---|
+| Calendrier | Le sien | [FullCalendar](https://fullcalendar.io/) | Le sien | FullCalendar |
+| JavaScript à écrire | Aucun | La mise en place de FullCalendar | Aucun | Un second importmap |
+| Glisser-déposer | Oui : jour, heure, durée, salle | Oui, avec FullCalendar | Jour et heure, en option. La plupart des écrans tactiles non pris en charge | Non documenté |
+| Enregistrer ou refuser un déplacement | Votre contrôleur : argument `EventChange`, `rejectChange()` | Vous écrivez la requête et le contrôleur | Enregistré par le bundle, limité par ses réglages de sécurité | Non documenté |
+| Vos données | Tout objet, converti en `Event` | Tout objet, converti en `Event` | Son entité Doctrine, ou la vôtre avec son interface | Flux JSON ou iCal |
+| Doctrine | Facultatif | Facultatif | Obligatoire | Pas nécessaire |
+| Formulaires, droits et EasyAdmin prêts à l'emploi | Non, c'est le rôle de vos contrôleurs | Non | **Oui** | Non |
+| Une colonne par salle ou par personne | **Oui** | Avec FullCalendar Premium (à partir de 480 $) | Non documenté | Non documenté |
+| Événements répétés | Oui, avec `rlanvin/php-rrule` | Oui, avec FullCalendar | Non documenté | Non documenté |
+| Vue liste | Non | **Oui**, avec FullCalendar | Non documenté | Non documenté |
+| Flux iCal | Non | Oui, avec un plugin de FullCalendar | **Oui**, dans les deux sens | **Oui** |
+| Mise à jour en temps réel | Non | Non documenté | **Oui**, avec Mercure | Non documenté |
+| Symfony et PHP | 7.4 LTS ou 8.2+, PHP 8.2+ | 7 avec PHP 8.2+, 8 avec PHP 8.4+ | 8, PHP 8.4+ | 8.1+, PHP 8.5+ |
+
+<sub>Vérifié en décembre 2026 dans le README et la documentation de chaque projet, sur Packagist et sur fullcalendar.io.
+« Non documenté » veut dire que nous ne l'avons pas trouvé, pas que c'est impossible. Une erreur ?
+[Ouvrez une issue](https://github.com/IMAMx39/creno-calendar/issues).</sub>
+
+**Choisissez autre chose si :**
+
+- il vous faut une vue liste, des flux iCal ou Google Agenda, l'impression, une frise, ou des
+  composants React, Vue ou Angular : FullCalendar fait bien plus que Creno ;
+- vous voulez un gestionnaire d'événements prêt à l'emploi, avec son entité, ses formulaires, EasyAdmin, iCal et le temps
+  réel : regardez
+  `jean-sebastien-christophe/ux-calendar-bundle`.
+
+## Prérequis
+
+| | Version |
+|---|---|
+| PHP | 8.2 ou plus (8.4 ou plus avec Symfony 8) |
+| Symfony | 7.4 LTS ou 8.2+ |
+| Symfony UX | StimulusBundle 2.20 ou plus, ou 3.x |
+| Assets | AssetMapper |
+| Turbo | facultatif (`symfony/ux-turbo`), pour ouvrir les formulaires dans une fenêtre |
+
+### Installation sans Flex
+
+Activez le bundle et son contrôleur Stimulus à la main :
+
+```php
+// config/bundles.php
+return [
+    // …
+    Imamx95\Creno\CrenoBundle::class => ['all' => true],
+];
+```
+
+```json
+// assets/controllers.json
+{
+    "controllers": {
+        "@imamx95/creno-calendar": {
+            "calendar": {
+                "enabled": true,
+                "fetch": "eager",
+                "autoimport": { "@imamx95/creno-calendar/styles/creno.css": true }
+            }
+        }
+    },
+    "entrypoints": []
+}
+```
+
+## Un exemple complet avec Doctrine
+
+Un planning où l'on lit, déplace, crée et modifie des réservations, et où deux réservations ne peuvent pas se chevaucher.
+Il utilise ce qu'installe `symfony new --webapp` : Doctrine, les formulaires et Turbo.
+
+**L'entité.** Rien n'y est propre à Creno :
+
+```php
+// src/Entity/Booking.php
+namespace App\Entity;
+
+use App\Repository\BookingRepository;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity(repositoryClass: BookingRepository::class)]
+class Booking
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    public ?int $id = null;
+
+    #[ORM\Column(length: 80)]
+    #[Assert\NotBlank]
+    #[Assert\Length(max: 80)]
+    public ?string $title = null;
+
+    #[ORM\Column]
+    #[Assert\NotNull]
+    public ?\DateTimeImmutable $startsAt = null;
+
+    #[ORM\Column]
+    #[Assert\NotNull]
+    #[Assert\GreaterThan(propertyPath: 'startsAt')]
+    public ?\DateTimeImmutable $endsAt = null;
+}
+```
+
+**Le repository.** La fin d'une période est toujours exclue : une réservation qui finit à 10 h n'en chevauche pas une qui
+commence à 10 h.
+
+```php
+// src/Repository/BookingRepository.php
+namespace App\Repository;
+
+use App\Entity\Booking;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<Booking>
+ */
+class BookingRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Booking::class);
+    }
+
+    /**
+     * @return list<Booking>
+     */
+    public function findBetween(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        return $this->createQueryBuilder('b')
+            ->where('b.startsAt < :end AND b.endsAt > :start')
+            ->setParameter('start', $start)
+            ->setParameter('end', $end)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function isTaken(\DateTimeImmutable $start, \DateTimeImmutable $end, Booking $except): bool
+    {
+        foreach ($this->findBetween($start, $end) as $booking) {
+            if ($booking !== $except) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+```
+
+Créez la table :
+
+```bash
+php bin/console make:migration
+php bin/console doctrine:migrations:migrate
+```
+
+**Le contrôleur :**
+
+```php
+// src/Controller/PlanningController.php
+namespace App\Controller;
+
+use App\Entity\Booking;
+use App\Repository\BookingRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Imamx95\Creno\Calendar\CalendarRange;
+use Imamx95\Creno\Calendar\Event;
+use Imamx95\Creno\Calendar\EventChange;
+use Imamx95\Creno\Controller\CalendarTrait;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class PlanningController extends AbstractController
+{
+    use CalendarTrait;
+
+    public function __construct(
+        private readonly BookingRepository $bookings,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    #[Route('/planning', name: 'planning')]
+    public function index(): Response
+    {
+        return $this->render('planning/index.html.twig');
+    }
+
+    #[Route('/planning/events', name: 'planning_events')]
+    public function events(CalendarRange $range): Response
+    {
+        return $this->calendarEvents(array_map(
+            fn (Booking $booking): Event => Event::create($booking->id, $booking->title, $booking->startsAt, $booking->endsAt)
+                ->url($this->generateUrl('planning_edit', ['id' => $booking->id]))
+                ->movable($this->generateUrl('planning_move', ['id' => $booking->id])),
+            $this->bookings->findBetween($range->start, $range->end),
+        ));
+    }
+
+    #[Route('/planning/{id}/move', name: 'planning_move', methods: ['POST'])]
+    public function move(Booking $booking, EventChange $change): Response
+    {
+        if ($this->bookings->isTaken($change->start, $change->end, except: $booking)) {
+            return $this->rejectChange('Ce créneau est déjà pris.');
+        }
+
+        $booking->startsAt = $change->start;
+        $booking->endsAt = $change->end;
+        $this->entityManager->flush();
+
+        return $this->acceptChange();
+    }
+
+    #[Route('/planning/new', name: 'planning_new')]
+    public function new(CalendarRange $range, Request $request): Response
+    {
+        $booking = new Booking();
+        $booking->startsAt = $range->start;
+        $booking->endsAt = $range->end;
+
+        return $this->form($booking, $request);
+    }
+
+    #[Route('/planning/{id<\d+>}', name: 'planning_edit')]
+    public function edit(Booking $booking, Request $request): Response
+    {
+        return $this->form($booking, $request);
+    }
+
+    private function form(Booking $booking, Request $request): Response
+    {
+        $form = $this->createFormBuilder($booking)
+            ->add('title', TextType::class)
+            ->add('startsAt', DateTimeType::class, ['input' => 'datetime_immutable'])
+            ->add('endsAt', DateTimeType::class, ['input' => 'datetime_immutable'])
+            ->getForm();
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            if (!$this->bookings->isTaken($booking->startsAt, $booking->endsAt, except: $booking)) {
+                $this->entityManager->persist($booking);
+                $this->entityManager->flush();
+
+                return $this->redirectToRoute('planning', status: Response::HTTP_SEE_OTHER);
+            }
+            $form->addError(new FormError('Ce créneau est déjà pris.'));
+        }
+
+        return $this->render('planning/form.html.twig', ['form' => $form]);
+    }
+}
+```
+
+**Les gabarits.** Le formulaire s'ouvre dans une fenêtre de la page : Creno l'ouvre quand le formulaire est chargé, et la
+ferme une fois le formulaire enregistré.
+
+```twig
+{# templates/planning/index.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {{ creno_calendar(
+        events: path('planning_events'),
+        create_url: path('planning_new'),
+        view: 'week',
+        frame: 'booking'
+    ) }}
+
+    <dialog aria-label="Réservation">
+        <form method="dialog"><button>Fermer</button></form>
+        <turbo-frame id="booking"></turbo-frame>
+    </dialog>
+{% endblock %}
+```
+
+```twig
+{# templates/planning/form.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    {# "_top" : si le formulaire est ouvert en pleine page, la réponse remplace la page #}
+    <turbo-frame id="booking" {{ app.request.headers.has('Turbo-Frame') ? '' : 'target="_top"'|raw }}>
+        {# L'action est obligatoire : dans une fenêtre, l'adresse de la page est celle du calendrier #}
+        {{ form_start(form, {action: app.request.requestUri}) }}
+            {{ form_widget(form) }}
+            <button>Enregistrer</button>
+        {{ form_end(form) }}
+    </turbo-frame>
+{% endblock %}
+```
+
+Le planning est complet.
+
+## Les événements
+
+`Event` est un objet immuable : chaque méthode en renvoie un nouveau.
+
+```php
+Event::create($booking->id, 'Réunion', $start, $end)    // la fin est exclue
+    ->description('Salle 3, avec Alice')                // affichée s'il y a la place, et dans l'infobulle
+    ->color('green')                                    // nom CSS, ou code comme "#0891b2"
+    ->url('/bookings/42')                               // page ouverte par un clic
+    ->movable('/bookings/42/move');                     // adresse qui reçoit les nouvelles dates
+
+Event::allDay('holidays', 'Vacances', $firstDay, $lastDay); // le dernier jour est inclus
+```
+
+- `calendarEvents()` accepte n'importe quel itérable d'événements.
+- `CalendarRange` contient la période affichée : `$range->start` et `$range->end`, exclue. Prenez les événements qui la
+  chevauchent, avec `début < :end AND fin > :start`, et pas seulement ceux qui y commencent.
+- Les textes restent du texte : du HTML dans un titre n'est pas interprété.
+- `description()`, `color()`, `url()` et `movable()` acceptent `null`, pratique pour une condition :
+  `->movable($this->isGranted('EDIT', $booking) ? $url : null)`.
+
+## Déplacer un événement
+
+Seuls les événements qui ont `movable()` se déplacent. Les nouvelles dates partent vers son adresse en POST, et
+`EventChange` les lit :
+
+| | |
+|---|---|
+| `$change->start` | Nouveau début |
+| `$change->end` | Nouvelle fin, exclue |
+| `$change->allDay` | Si l'événement dure maintenant toute la journée |
+| `$change->lastDay()` | Dernier jour d'une journée entière, inclus |
+
+- **Accepter** : `return $this->acceptChange();`. Les événements sont ensuite rechargés : le calendrier montre ce qui a
+  vraiment été enregistré.
+- **Refuser** : `return $this->rejectChange('Votre message');`. L'événement revient à sa place. Le message peut être un
+  `TranslatableMessage`.
+
+> **L'action doit renvoyer l'une de ces deux réponses.** Une redirection ou une page HTML compte comme un échec, car c'est
+> souvent la page de connexion d'une session expirée. La console du navigateur dit alors quoi changer. Une réponse Turbo
+> Stream est aussi acceptée, pour mettre à jour une autre partie de la page.
+
+Dans la vue mois, un événement change de jour et garde son heure. Dans les vues semaine et jour, il suit le pas de
+[`snap`](#configuration).
+
+## Créer et ouvrir un événement
+
+Avec `create_url`, un clic sur une place vide, un créneau tracé à la souris et le bouton « Nouveau » ouvrent votre page. Le
+créneau choisi est dans l'URL, et `CalendarRange` le lit. `$range->allDay` vaut `true` si des jours entiers ont été
+choisis, comme dans la vue mois.
+
+```php
+#[Route('/planning/new', name: 'planning_new')]
+public function new(?CalendarRange $range): Response // null si la page est ouverte sans créneau
+```
+
+**Dans une fenêtre ou ailleurs dans la page.** Avec l'option `frame`, les formulaires et les événements s'ouvrent dans le
+[Turbo Frame](https://turbo.hotwired.dev/handbook/frames) qui a cet id. S'il est dans un `<dialog>`, Creno ouvre et ferme la
+fenêtre. Celles de [Bip](https://github.com/IMAMx39/bip) marchent aussi :
+
+```twig
+<twig:Bip:Dialog id="booking-dialog" title="Réservation">
+    <turbo-frame id="booking"></turbo-frame>
+</twig:Bip:Dialog>
+```
+
+**En pleine page.** Sans `frame`, les pages s'ouvrent normalement, même sans Turbo. Après l'enregistrement, le calendrier
+revient à sa vue de départ : c'est pourquoi `frame` est plus confortable.
+
+Bon à savoir :
+
+- Tout formulaire enregistré dans le cadre ferme la fenêtre. Pour un formulaire en plusieurs étapes, utilisez une page.
+- Si la réponse ne contient pas le cadre, comme une page de connexion, elle s'ouvre en pleine page.
+
+## Salles, personnes, véhicules
+
+![Vue jour avec une colonne par salle](docs/images/resources.png)
+
+Creno les appelle des ressources. Donnez-les au calendrier, et la vue jour affiche une colonne pour chacune :
+
+```twig
+{{ creno_calendar(events: path('planning_events'), create_url: path('planning_new'), view: 'day', resources: rooms) }}
+```
+
+```php
+// Dans le contrôleur de cette page : tout objet peut devenir une ressource
+'rooms' => array_map(
+    fn (Room $room): CalendarResource => CalendarResource::create($room->id, $room->name)->color($room->color),
+    $this->rooms->findAll(),
+),
+
+// Dans la liste des événements
+Event::create($booking->id, $booking->title, $booking->startsAt, $booking->endsAt)
+    ->resource($booking->room->id)
+```
+
+Quand un événement change de colonne, ou quand un nouveau est tracé dans une colonne, `$change->resource` et
+`$range->resource` contiennent l'id de la ressource, sous forme de chaîne :
+
+```php
+$room = null === $change->resource ? null : $this->rooms->find($change->resource);
+if (null === $room || !$this->isGranted('BOOK', $room)) {
+    return $this->rejectChange('Vous ne pouvez pas réserver cette salle.');
+}
+$booking->room = $room;
+```
+
+> **Vérifiez cet id.** Il vient du navigateur, et Creno ne sait pas quelles salles l'utilisateur peut réserver.
+
+- Les événements prennent la couleur de leur ressource, sauf s'ils ont la leur.
+- Un événement a une seule ressource au plus. Une réunion dans deux salles, ce sont deux événements.
+- Les événements sans ressource sont dans une dernière colonne, affichée seulement s'il y en a.
+- Un bouton « Ressources » montre ou cache des ressources, dans toutes les vues. Pour l'appeler « Salles », changez le texte
+  [`creno.resources`](#traduction).
+- Avec beaucoup de ressources, le calendrier défile sur le côté. Les noms et les heures restent visibles.
+
+## Les événements répétés
+
+Ils demandent un paquet de plus, qui calcule les dates :
+
+```bash
+composer require rlanvin/php-rrule
+```
+
+L'événement est la première occurrence. Sa règle est celle d'iCalendar, et la période dit à Creno quelles occurrences
+envoyer :
+
+```php
+$event = Event::create($booking->id, "Réunion d'équipe", $booking->startsAt, $booking->endsAt)
+    ->repeat('FREQ=WEEKLY;BYDAY=MO', except: ['2026-12-28']);
+
+return $this->calendarEvents([$event], $range); // $range est obligatoire ici
+```
+
+| Règle | |
+|---|---|
+| `FREQ=DAILY;COUNT=5` | Cinq jours de suite |
+| `FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270630` | Chaque lundi et jeudi, jusqu'au 30 juin inclus |
+| `FREQ=WEEKLY;INTERVAL=2` | Toutes les deux semaines |
+| `FREQ=MONTHLY;BYDAY=-1FR` | Le dernier vendredi du mois |
+
+Une réunion à 9 h reste à 9 h quand l'heure change. `repeat(null)` donne un événement ordinaire.
+
+**Charger.** Une série commencée l'an dernier a des occurrences cette semaine : la requête doit la trouver aussi. Avec une
+colonne `rule` (texte, qui accepte `null`) et une colonne `exceptions` (JSON) dans votre entité :
+
+```php
+->where('b.startsAt < :end AND (b.endsAt > :start OR b.rule IS NOT NULL)')
+```
+
+**Déplacer.** Creno demande à l'utilisateur s'il déplace cet événement seulement ou toute la série, et `$change->occurrence`
+vous le dit :
+
+```php
+if (null !== $change->occurrence) {
+    // Cet événement seulement : la série saute ce jour, et une nouvelle réservation prend les nouvelles dates
+    $booking->exceptions = [...$booking->exceptions, $change->occurrence->format('Y-m-d')];
+    $single = new Booking();
+    $single->title = $booking->title;
+    $this->entityManager->persist($single);
+    $booking = $single;
+}
+// Sinon, ce sont les nouvelles dates de la série elle-même : rien d'autre à faire
+$booking->startsAt = $change->start;
+$booking->endsAt = $change->end;
+$this->entityManager->flush();
+```
+
+- Le début de l'événement doit suivre la règle : un lundi pour `BYDAY=MO`.
+- Un événement se répète une fois par jour au plus : `FREQ=HOURLY` est refusé.
+- Toute la série peut changer d'heure, de durée ou de ressource, mais pas de jour : ce serait une autre règle. Faites-le dans
+  votre formulaire.
+- La page de l'événement reçoit le jour cliqué : `/bookings/42?occurrence=2026-12-28`.
+- Creno calcule seulement les occurrences qu'il affiche. Une vérification comme « cette salle est déjà prise » doit chercher
+  elle-même les occurrences de la série, avec le même paquet.
+
+## Les journées entières
+
+Sans rien changer à votre code, un événement déposé sur la ligne « Journée » est enregistré de minuit à minuit : il reste
+sur cette ligne. Pour retenir qu'il dure toute la journée, ajoutez un booléen à votre entité et utilisez les deux méthodes
+d'`Event` :
+
+```php
+// Lecture : Event::allDay() attend le dernier jour, inclus
+$event = $booking->allDay
+    ? Event::allDay($booking->id, $booking->title, $booking->startsAt, $booking->endsAt->modify('-1 day'))
+    : Event::create($booking->id, $booking->title, $booking->startsAt, $booking->endsAt);
+
+// Déplacement : la fin est exclue, minuit après le dernier jour
+$booking->startsAt = $change->start;
+$booking->endsAt = $change->end;
+$booking->allDay = $change->allDay;
+```
+
+Ici, la base contient la fin exclue : la même requête trouve tous les événements. Si votre base contient plutôt le dernier
+jour, enregistrez `$change->lastDay()` quand `$change->allDay` vaut `true`, donnez ce jour tel quel à `Event::allDay()`, et
+adaptez votre requête.
+
+## Les fuseaux horaires
+
+Par défaut, tout utilise le fuseau de PHP et il n'y a rien à faire.
+
+Si vos utilisateurs vivent dans un autre fuseau, par exemple avec un serveur en UTC, indiquez-le une fois :
+
+```yaml
+# config/packages/creno.yaml
+creno:
+    timezone: Europe/Paris
+```
+
+Creno convertit alors les dates dans les deux sens : `$range` et `$change` sont dans le fuseau de PHP, prêts pour Doctrine.
+Vos formulaires et vos gabarits doivent encore le faire, avec l'option `view_timezone` de `DateTimeType` et le second
+argument du filtre Twig `date`.
+
+Le fuseau du navigateur ne sert jamais : tout le monde voit les mêmes heures.
+
+## La sécurité
+
+- **Les droits sont l'affaire de vos contrôleurs.** Un événement sans `movable()` ne bouge pas à l'écran, mais seul votre
+  contrôleur le protège vraiment : utilisez aussi `#[IsGranted]` ou `denyAccessUnlessGranted()` dans l'action `move`.
+- **Vérifiez `$change->resource`, `$range->resource` et `$change->occurrence`** : ils viennent du navigateur.
+- **L'argument `EventChange` protège des requêtes des autres sites (CSRF)**, sans session. Une action qui lit la requête
+  elle-même n'est pas protégée : utilisez toujours cet argument.
+- Cette protection repose sur l'en-tête `X-Creno`, qu'un autre site ne peut pas envoyer. Si votre configuration CORS
+  autorise d'autres origines avec cookies, n'autorisez pas cet en-tête.
+- La période demandée est limitée à 366 jours, et les adresses des événements doivent être relatives, `http` ou `https`.
+
+## Clavier, tactile et lecteurs d'écran
+
+| | |
+|---|---|
+| <kbd>Tab</kbd>, <kbd>Entrée</kbd> | Atteindre un événement, l'ouvrir |
+| <kbd>Alt</kbd> + flèches | Déplacer l'événement |
+| <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | Changer sa durée |
+| <kbd>Échap</kbd> | Annuler |
+
+Le déplacement est enregistré quand <kbd>Alt</kbd> est relâché, et annoncé aux lecteurs d'écran. Au doigt, appuyez une
+demi-seconde sur un événement, puis déplacez-le. Sur petit écran, la vue mois montre des barres de couleur, et toucher un
+jour l'ouvre.
+
+## Les événements JavaScript
+
+Vous n'avez pas besoin de JavaScript, mais la page peut écouter le calendrier. Chaque événement s'annule avec
+`preventDefault()` :
+
+| Événement | `detail` | Quand |
+|---|---|---|
+| `creno:select` | `{ start, end, allDay, resource }` | Un créneau a été choisi. Demande `create_url` |
+| `creno:event:click` | `{ event }` | Un événement a été cliqué |
+| `creno:event:change` | `{ event, start, end, allDay, resource, occurrence }` | Un événement a été déplacé, avant la requête. Annulé, il revient à sa place |
+
+`resource` et `occurrence` sont là seulement si l'événement en a.
+
+Pour recharger les événements, par exemple après un changement fait ailleurs dans la page :
+
+```js
+window.dispatchEvent(new CustomEvent('creno:refresh'));
+```
+
+## Turbo, Live Components et Bip
+
+Aucun n'est obligatoire.
+
+- **Turbo** : le calendrier marche avec Drive, Frames, Streams et le morphing. Il recharge ses événements après un
+  formulaire enregistré, et le bouton « Précédent » du navigateur retrouve la même semaine.
+- **Live Components** : le calendrier peut être dans un composant, et reste tel quel quand celui-ci est rendu à nouveau.
+- **[Bip](https://github.com/IMAMx39/bip)** : si son conteneur est sur la page, les refus s'affichent en toasts. Sinon, le
+  message apparaît au-dessus du calendrier.
+
+## Configuration
+
+Voici les valeurs par défaut :
+
+```yaml
+# config/packages/creno.yaml
+creno:
+    timezone: null              # fuseau des heures affichées ; null = celui de PHP
+    views: [month, week, day]   # vues proposées, dans cet ordre
+    view: month                 # vue de départ
+    first_day: 1                # 1 = lundi, 7 = dimanche
+    weekends: true              # afficher samedi et dimanche
+    scroll_time: '08:00'        # heure en haut des vues semaine et jour ; les 24 heures restent accessibles
+    snap: 15                    # pas des déplacements, en minutes ; doit diviser 60
+    default_duration: 60        # durée d'un événement créé d'un clic, en minutes
+```
+
+Sauf `timezone`, chaque option peut être changée pour un seul calendrier :
+
+```twig
+{{ creno_calendar(events: path('planning_events'), views: ['week', 'day'], view: 'week', weekends: false, snap: 30) }}
+```
+
+## Changer l'apparence
+
+Le calendrier suit la police de la page et le mode clair ou sombre du système. Pour forcer un mode, mettez
+`data-theme="light"` ou `data-theme="dark"` sur `<html>`.
+
+<img src="docs/images/week-dark.png" alt="La même semaine en thème sombre" width="640">
+
+Changez les variables dans votre CSS :
+
+```css
+:root {
+    --creno-accent: #0f766e;
+    --creno-radius: 4px;
+    --creno-height: 800px; /* hauteur des vues semaine et jour */
+}
+```
+
+| Variable | Rôle |
+|---|---|
+| `--creno-accent`, `--creno-accent-contrast` | Couleur principale, et texte posé dessus |
+| `--creno-surface`, `--creno-subtle` | Fonds |
+| `--creno-text`, `--creno-muted`, `--creno-border`, `--creno-danger` | Textes, lignes et erreurs |
+| `--creno-radius`, `--creno-button-radius` | Arrondis |
+| `--creno-event-tint` | Force de la couleur dans le fond des événements |
+| `--creno-height`, `--creno-hour-height` | Hauteur des vues semaine et jour, et d'une heure |
+| `--creno-font` | Police, si ce n'est pas celle de la page |
+
+### Thèmes Bootstrap et Tailwind
+
+Ces thèmes reprennent les couleurs, les arrondis et le mode sombre de Bootstrap 5.3 ou de Tailwind CSS 4. Déclarez celui
+qu'il vous faut :
+
+```php
+// importmap.php
+return [
+    // …
+    '@imamx95/creno-calendar/styles/creno-bootstrap.css' => [
+        'path' => '@imamx95/creno-calendar/styles/creno-bootstrap.css', // ou creno-tailwind.css
+        'type' => 'css',
+    ],
+];
+```
+
+```js
+// assets/app.js
+import '@imamx95/creno-calendar/styles/creno-bootstrap.css';
+```
+
+Avec un thème, changez les variables sur `.creno-calendar` et non sur `:root`. Avec Tailwind, déclarez vos propres couleurs
+avec `@theme static` : sinon Tailwind retire celles que vos gabarits n'utilisent pas.
+
+## Traduction
+
+L'interface existe en français, anglais, allemand, espagnol, italien, néerlandais et portugais, et suit la langue de la
+requête. Il faut `symfony/translation`. Les noms des jours et des mois viennent du navigateur, dans toutes les langues.
+
+> Les textes allemands, espagnols, italiens, néerlandais et portugais n'ont pas encore été relus par une personne dont
+> c'est la langue. Les corrections sont les bienvenues.
+
+Pour changer un texte ou ajouter une langue, créez le fichier `translations/creno.<langue>.yaml` avec les clés de
+[creno.en.xlf](translations/creno.en.xlf) :
+
+```yaml
+# translations/creno.fr.yaml
+creno.new: Réserver
+```
+
+## Nombre d'événements
+
+Déplacer un événement reste fluide (60 images par seconde) avec 500 événements dans le mois, sur un processeur ralenti
+4 fois. Avec 500 événements dans une même semaine, ou 200 dans une journée avec 20 ressources, le calendrier marche
+encore, mais il est moins fluide.
+
+## Contribuer
+
+Les bugs, les idées, les traductions et les pull requests sont les bienvenus : voir [CONTRIBUTING.md](CONTRIBUTING.md) (en
+anglais). Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md) (en anglais).
+
+## Licence
+
+[MIT](LICENSE)

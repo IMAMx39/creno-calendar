@@ -1,0 +1,610 @@
+/*
+ * Creno: month, week and day calendar.
+ * Customization: override the --creno-* variables on :root or on a parent element.
+ * The font is the one of the page, unless --creno-font is defined.
+ * Dark theme: automatic (prefers-color-scheme), or forced with data-theme="dark" on <html>.
+ */
+
+:root {
+    --creno-radius: 12px;
+    --creno-button-radius: 8px;
+    --creno-surface: #ffffff;
+    --creno-subtle: #f7f7f8;
+    --creno-text: #18181b;
+    --creno-muted: #52525b;
+    --creno-border: #e4e4e7;
+    --creno-accent: #4f46e5;
+    --creno-accent-contrast: #ffffff;
+    --creno-danger: #dc2626;
+    /* Share of the color of an event in its background: light enough for the text to stay readable */
+    --creno-event-tint: 16%;
+    /* Week and day views: height of the frame that scrolls, and of an hour */
+    --creno-height: 680px;
+    --creno-hour-height: 52px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        --creno-surface: #1a1a1d;
+        --creno-subtle: #141416;
+        --creno-text: #f4f4f5;
+        --creno-muted: #a1a1aa;
+        --creno-border: #2e2e33;
+        --creno-accent: #8b85ff;
+        --creno-accent-contrast: #111113;
+        --creno-danger: #f87171;
+        --creno-event-tint: 30%;
+    }
+}
+
+:root[data-theme='dark'] {
+    --creno-surface: #1a1a1d;
+    --creno-subtle: #141416;
+    --creno-text: #f4f4f5;
+    --creno-muted: #a1a1aa;
+    --creno-border: #2e2e33;
+    --creno-accent: #8b85ff;
+    --creno-accent-contrast: #111113;
+    --creno-danger: #f87171;
+    --creno-event-tint: 30%;
+}
+
+/* The small layout depends on the size of the calendar, not on the one of the screen */
+.creno-calendar {
+    container: creno / inline-size;
+    position: relative;
+    isolation: isolate; /* The layers of the calendar never cover a bar or a menu of the page that has a z-index */
+    box-sizing: border-box;
+    width: 100%;
+    font-family: var(--creno-font, inherit);
+    font-size: 14px;
+    line-height: 1.4;
+}
+.creno-calendar *,
+.creno-calendar *::before,
+.creno-calendar *::after { box-sizing: border-box; }
+
+.creno-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.creno-calendar :is(button, a, input, .creno-event, .creno-scroller):focus-visible {
+    outline: 2px solid var(--creno-accent);
+    outline-offset: 2px;
+}
+.creno-calendar .creno-title:focus { outline: none; }
+
+/* ---------- Toolbar ---------- */
+
+.creno-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-bottom: 14px;
+}
+.creno-toolbar__nav { display: flex; gap: 6px; }
+/* On the background of the page: it keeps the color of its text, even if the page has no dark theme */
+.creno-title {
+    flex: 1 1 auto;
+    margin: 0;
+    color: inherit;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+.creno-title::first-letter { text-transform: uppercase; }
+
+.creno-button {
+    min-height: 36px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid var(--creno-border);
+    border-radius: var(--creno-button-radius);
+    background: var(--creno-surface);
+    color: var(--creno-text);
+    font: inherit;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+}
+.creno-button:hover { background: var(--creno-subtle); }
+.creno-button--primary { border-color: var(--creno-accent); background: var(--creno-accent); color: var(--creno-accent-contrast); }
+.creno-button--primary .creno-icon { display: none; }
+.creno-button--primary:hover { background: color-mix(in srgb, var(--creno-accent) 88%, var(--creno-text)); }
+.creno-button--icon { display: grid; place-items: center; width: 36px; padding: 0; }
+.creno-icon {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.creno-icon:dir(rtl) { transform: scaleX(-1); }
+
+.creno-toolbar__views { display: flex; }
+.creno-toolbar__views .creno-button { border-radius: 0; }
+.creno-toolbar__views .creno-button + .creno-button { border-inline-start: 0; }
+.creno-toolbar__views .creno-button:first-child { border-start-start-radius: var(--creno-button-radius); border-end-start-radius: var(--creno-button-radius); }
+.creno-toolbar__views .creno-button:last-child { border-start-end-radius: var(--creno-button-radius); border-end-end-radius: var(--creno-button-radius); }
+.creno-toolbar__views .creno-button:focus-visible { z-index: 1; }
+.creno-toolbar__views .creno-button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--creno-accent) 14%, var(--creno-surface));
+    box-shadow: inset 0 -2px 0 var(--creno-accent);
+}
+
+/* Resources shown */
+.creno-filter { position: relative; }
+.creno-filter__button { display: inline-flex; align-items: center; gap: 8px; }
+.creno-filter__button[aria-expanded='true'] { background: var(--creno-subtle); }
+.creno-filter__count { color: var(--creno-muted); font-variant-numeric: tabular-nums; }
+.creno-filter__count:empty { display: none; }
+.creno-filter__list {
+    position: absolute;
+    z-index: 6;
+    inset-block-start: calc(100% + 6px);
+    inset-inline-end: 0;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 200px;
+    max-width: 300px;
+    max-height: 320px;
+    padding: 6px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--creno-border);
+    border-radius: var(--creno-button-radius);
+    background: var(--creno-surface);
+    color: var(--creno-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+.creno-filter__list[hidden] { display: none; }
+.creno-filter__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 7px 8px;
+    border-radius: min(4px, var(--creno-button-radius));
+    font-weight: 400;
+    cursor: pointer;
+}
+.creno-filter__item:hover { background: var(--creno-subtle); }
+.creno-filter__item--all { font-weight: 500; }
+/* Drawn here: the box of the browser stays white when only the calendar is dark */
+.creno-filter__item input {
+    display: grid;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1px solid var(--creno-muted);
+    border-radius: min(4px, var(--creno-button-radius));
+    background: var(--creno-surface);
+    appearance: none;
+    cursor: inherit;
+}
+.creno-filter__item input:is(:checked, :indeterminate) { border-color: var(--creno-accent); background: var(--creno-accent); }
+.creno-filter__item input::before { content: ''; margin: 2px; background: var(--creno-accent-contrast); clip-path: inset(50%); }
+.creno-filter__item input:checked::before { clip-path: polygon(8% 50%, 22% 36%, 40% 55%, 78% 14%, 92% 28%, 40% 83%); }
+.creno-filter__item input:indeterminate::before { clip-path: inset(42% 10%); }
+.creno-filter__item span:last-child { overflow-wrap: anywhere; }
+.creno-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: min(3px, var(--creno-button-radius));
+    background: var(--creno-event-color, var(--creno-accent));
+}
+
+/* ---------- Loading and errors ---------- */
+
+/* Invisible for the first 300 ms: a fast answer must not make the page flash */
+.creno-loading {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    inset-inline: 0;
+    height: 2px;
+    overflow: hidden;
+    animation: creno-appear 0.15s 0.3s backwards;
+}
+.creno-loading::before {
+    content: '';
+    display: block;
+    width: 35%;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--creno-accent);
+    animation: creno-slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes creno-appear { from { opacity: 0; } }
+@keyframes creno-slide { from { margin-inline-start: 0; } to { margin-inline-start: 65%; } }
+@media (prefers-reduced-motion: reduce) {
+    .creno-loading::before { width: 100%; animation: none; }
+}
+
+.creno-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 14px;
+    padding-block: 8px;
+    padding-inline: 14px 8px;
+    border: 1px solid var(--creno-danger);
+    border-radius: var(--creno-button-radius);
+    background: color-mix(in srgb, var(--creno-danger) 8%, var(--creno-surface));
+    color: var(--creno-text);
+}
+.creno-message p { flex: 1 1 200px; margin: 0; }
+
+/* ---------- Recurring events ---------- */
+
+/* The choices are full-width: some languages have long labels */
+.creno-dialog {
+    box-sizing: border-box;
+    width: min(340px, calc(100vw - 32px));
+    margin: auto;
+    padding: 20px;
+    border: 1px solid var(--creno-border);
+    border-radius: var(--creno-radius);
+    background: var(--creno-surface);
+    color: var(--creno-text);
+    box-shadow: 0 16px 48px rgb(0 0 0 / 0.24);
+}
+.creno-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.creno-dialog__title { margin: 0 0 12px; color: inherit; font: inherit; font-size: 1.125em; font-weight: 600; }
+.creno-dialog p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.creno-dialog p > * { display: block; }
+.creno-dialog p > span,
+.creno-dialog__note { color: var(--creno-muted); }
+.creno-dialog__actions { display: grid; gap: 8px; margin-top: 18px; }
+.creno-dialog__actions .creno-button { min-height: 40px; padding-block: 8px; line-height: 1.3; }
+
+/* ---------- Days ---------- */
+
+.creno-month,
+.creno-scroller {
+    border: 1px solid var(--creno-border);
+    border-radius: var(--creno-radius);
+    background: var(--creno-surface);
+    color: var(--creno-text);
+    overflow: hidden;
+}
+
+.creno-day__name {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+}
+button.creno-day__name { cursor: pointer; }
+.creno-day__number {
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+button.creno-day__name:hover .creno-day__number { background: var(--creno-border); }
+.creno-day--today .creno-day__number,
+.creno-day--today button.creno-day__name:hover .creno-day__number {
+    background: var(--creno-accent);
+    color: var(--creno-accent-contrast);
+    font-weight: 650;
+}
+
+/* ---------- Events ---------- */
+
+.creno-event {
+    --creno-event-color: var(--creno-accent);
+    position: relative;
+    display: block;
+    min-width: 0;
+    padding: 0 6px;
+    overflow: clip;
+    border-inline-start: 3px solid var(--creno-event-color);
+    /* Square buttons, square events */
+    border-radius: min(4px, var(--creno-button-radius));
+    background: color-mix(in srgb, var(--creno-event-color) var(--creno-event-tint), var(--creno-surface));
+    color: var(--creno-text);
+    font-size: 12.5px;
+    line-height: 22px;
+    text-decoration: none;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.creno-event:is(a, [role='button']):hover {
+    background: color-mix(in srgb, var(--creno-event-color) calc(var(--creno-event-tint) + 12%), var(--creno-surface));
+    color: var(--creno-text);
+}
+.creno-calendar .creno-event:focus-visible { outline-offset: -1px; z-index: 2; }
+/* A Latin title in an Arabic page, or the opposite, must not be mixed with the time */
+.creno-event > span { unicode-bidi: isolate; }
+.creno-event__title { font-weight: 550; }
+.creno-event__title .creno-icon { width: 11px; height: 11px; margin-inline-end: 4px; vertical-align: -1px; stroke-width: 2; opacity: 0.75; }
+/* Darker than the other secondary texts: the background is colored */
+.creno-event :is(.creno-event__time, .creno-event__description) { color: color-mix(in srgb, var(--creno-text) 45%, var(--creno-muted)); }
+.creno-event__time { font-variant-numeric: tabular-nums; }
+.creno-event--continues-before { border-inline-start-width: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+.creno-event--continues-after { border-start-end-radius: 0; border-end-end-radius: 0; }
+
+/* Moves */
+/* Two classes: Bootstrap has a rule for [role=button] */
+.creno-event.creno-event--movable { cursor: grab; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.creno-event--saving { opacity: 0.65; }
+.creno-event--dragged { opacity: 0.4; }
+.creno-event.creno-event--preview {
+    z-index: 3;
+    box-shadow: 0 0 0 1px var(--creno-event-color), 0 6px 16px rgb(0 0 0 / 0.18);
+    pointer-events: none;
+    /* The names of the days and the "all day" row cover the top of the frame */
+    scroll-margin-top: 110px;
+}
+.creno-calendar--dragging,
+.creno-calendar--dragging * { cursor: grabbing !important; user-select: none; }
+/* New event: the numbers of the days must not be selected by the mouse */
+.creno-calendar--creatable :is(.creno-day, .creno-allday__day, .creno-time__day) { user-select: none; }
+.creno-calendar--selecting,
+.creno-calendar--selecting * { user-select: none; }
+.creno-calendar--resizing,
+.creno-calendar--resizing * { cursor: ns-resize !important; user-select: none; }
+/* End of the event: the bottom in the hours, the side in a row of days */
+.creno-event__resize {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 8px;
+    /* A background and not a pseudo-element: with hundreds of events, each box slows the moves down */
+    background: linear-gradient(var(--creno-event-color) 0 0) no-repeat center / 0 0;
+    cursor: ew-resize;
+}
+.creno-event--timed > .creno-event__resize { inset: auto 0 0; width: auto; height: 7px; cursor: ns-resize; }
+.creno-event--movable:hover > .creno-event__resize { background-size: 2px 12px; }
+.creno-event--timed:hover > .creno-event__resize { background-size: 18px 2px; }
+@media (hover: none) {
+    .creno-event--movable > .creno-event__resize { background-size: 2px 12px; }
+    .creno-event--timed > .creno-event__resize { background-size: 18px 2px; }
+}
+
+/* ---------- Month ---------- */
+
+.creno-month__head {
+    display: grid;
+    grid-template-columns: repeat(var(--creno-columns), minmax(0, 1fr));
+    color: var(--creno-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+.creno-month__head span { padding: 8px 10px; }
+.creno-week {
+    display: grid;
+    grid-template-columns: repeat(var(--creno-columns), minmax(0, 1fr));
+    grid-template-rows: 34px repeat(var(--creno-lines), 22px) 22px;
+    row-gap: 2px;
+    padding-bottom: 4px;
+    border-top: 1px solid var(--creno-border);
+}
+.creno-week > .creno-event { margin-inline: 4px; }
+.creno-week > .creno-event--continues-before { margin-inline-start: 0; }
+.creno-week > .creno-event--continues-after { margin-inline-end: 0; }
+.creno-day {
+    position: relative;
+    grid-row: 1 / -1;
+    margin-bottom: -4px;
+    padding: 5px 5px 0;
+}
+.creno-day + .creno-day { border-inline-start: 1px solid var(--creno-border); }
+.creno-day--outside { background: var(--creno-subtle); color: var(--creno-muted); }
+.creno-more {
+    position: relative;
+    margin: 0 4px;
+    padding: 0 6px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--creno-muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 22px;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.creno-more:hover { background: var(--creno-border); color: var(--creno-text); }
+
+/* ---------- Week and day ---------- */
+
+.creno-scroller {
+    max-height: var(--creno-height);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: color-mix(in srgb, var(--creno-muted) 50%, transparent) transparent;
+}
+.creno-time {
+    --creno-side: 58px;
+    --creno-day-width: 0px;
+    min-width: calc(var(--creno-side) + var(--creno-columns) * var(--creno-day-width));
+}
+/* Resources: beyond the width of the calendar, they scroll sideways */
+.creno-time--resources { --creno-day-width: 140px; }
+.creno-time--resources .creno-time__days { position: relative; }
+.creno-time__top,
+.creno-time__body {
+    display: grid;
+    grid-template-columns: var(--creno-side) minmax(0, 1fr);
+}
+.creno-time__top {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    border-bottom: 1px solid var(--creno-border);
+    background: var(--creno-surface);
+}
+/* Hours: they stay visible when the week scrolls sideways */
+.creno-time__side {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    background: var(--creno-surface);
+    color: var(--creno-muted);
+    font-size: 11.5px;
+    text-align: end;
+}
+.creno-heads,
+.creno-allday__days,
+.creno-time__days {
+    display: grid;
+    grid-template-columns: repeat(var(--creno-columns), minmax(0, 1fr));
+}
+.creno-head { padding: 7px 8px 5px; }
+.creno-head + .creno-head,
+.creno-allday__day + .creno-allday__day,
+.creno-time__day + .creno-time__day { border-inline-start: 1px solid var(--creno-border); }
+.creno-head .creno-day__text { display: flex; align-items: center; gap: 6px; }
+/* The title is cut on one line: all the names stay at the same height, and the whole name is in a tooltip */
+.creno-head--resource { display: flex; align-items: center; gap: 7px; min-width: 0; padding-block: 9px 8px; font-weight: 550; }
+.creno-head__resource { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creno-head__weekday { color: var(--creno-muted); font-size: 12.5px; }
+
+.creno-allday__label { padding: 7px 8px 0 4px; line-height: 1.2; }
+.creno-allday { min-width: 0; }
+/* Half a row stays visible at the bottom: it shows that there is more */
+.creno-allday--scroll { max-height: 113px; overflow: hidden auto; scrollbar-width: thin; }
+.creno-allday__days {
+    grid-template-rows: repeat(var(--creno-lines), 22px);
+    row-gap: 2px;
+    margin-inline-end: calc(-1 * var(--creno-scrollbar, 0px));
+    padding: 4px 0;
+}
+.creno-allday__day { grid-row: 1 / -1; margin: -4px 0; }
+.creno-allday__days > .creno-event { margin-inline: 2px 4px; }
+/* The title stays visible when the start of the event is scrolled out */
+.creno-allday__days .creno-event__title { position: sticky; inset-inline-start: calc(var(--creno-side) + 6px); }
+.creno-allday__days > .creno-event--continues-before { margin-inline-start: 0; }
+.creno-allday__days > .creno-event--continues-after { margin-inline-end: 0; }
+
+.creno-time__body { height: calc(24 * var(--creno-hour-height)); }
+.creno-hour {
+    position: absolute;
+    inset-inline-end: 8px;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.creno-time__days {
+    background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--creno-hour-height) - 1px), var(--creno-border) 0 var(--creno-hour-height));
+}
+.creno-time__day { position: relative; }
+.creno-time__day.creno-day--today { background: color-mix(in srgb, var(--creno-accent) 5%, transparent); }
+
+.creno-event--timed {
+    position: absolute;
+    padding: 3px 6px;
+    /* The surface around it separates two events that touch each other */
+    border-block: 0;
+    box-shadow: 0 0 0 1px var(--creno-surface);
+    line-height: 1.35;
+    white-space: normal;
+}
+.creno-event--timed > :is(.creno-event__title, .creno-event__time, .creno-event__description) { display: block; }
+.creno-event--timed .creno-event__description { white-space: pre-line; }
+.creno-event--short { padding-block: 2px; white-space: nowrap; }
+.creno-event--short > :is(.creno-event__title, .creno-event__time) { display: inline; }
+.creno-event--short > .creno-event__description { display: none; }
+
+.creno-now {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--creno-danger);
+    pointer-events: none;
+}
+.creno-now::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    inset-inline-start: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: inherit;
+}
+
+/* ---------- Small calendar ---------- */
+
+@container creno (max-width: 640px) {
+    /* First line: title, arrows and new event. Second line: today and views */
+    .creno-toolbar { justify-content: space-between; gap: 10px 6px; }
+    .creno-toolbar__nav { display: contents; }
+    .creno-title { flex: 1 1 calc(100% - 100px); order: -2; font-size: 18px; }
+    .creno-calendar--creatable .creno-title { flex-basis: calc(100% - 150px); }
+    .creno-button { min-height: 44px; padding: 0 12px; }
+    .creno-button--icon,
+    .creno-toolbar > .creno-button--primary { display: grid; place-items: center; order: -1; width: 44px; padding: 0; }
+    .creno-button--primary .creno-icon { display: block; }
+    .creno-button--primary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* Resources: only the icon, and a list as wide as the calendar */
+    .creno-toolbar { position: relative; }
+    .creno-filter { position: static; }
+    .creno-filter__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .creno-filter__list { inset-inline: 0; width: auto; max-width: none; }
+    .creno-filter__item { min-height: 44px; }
+
+    /* Month: colored bars without text, and the whole day is a button */
+    .creno-month__head span { padding: 6px 0; text-align: center; }
+    .creno-week { grid-template-rows: 34px repeat(var(--creno-lines), 6px) 18px; row-gap: 3px; }
+    .creno-day { padding: 4px 0 0; text-align: center; }
+    .creno-day .creno-day__name { width: 100%; text-align: center; }
+    .creno-day button.creno-day__name::after { content: ''; position: absolute; inset: 0; }
+    .creno-week > .creno-event {
+        margin-inline: 3px;
+        padding: 0;
+        border: 0;
+        background: var(--creno-event-color);
+        color: transparent;
+        pointer-events: none;
+    }
+    .creno-week > .creno-event > * { opacity: 0; } /* Still read by screen readers */
+    .creno-week > .creno-more { margin: 0; padding: 0; font-size: 0; line-height: 18px; text-align: center; }
+    .creno-week > .creno-more::before { content: attr(data-count); font-size: 12px; }
+
+    /* Week: it scrolls sideways */
+    .creno-time { --creno-side: 48px; }
+    .creno-time--week { --creno-day-width: 104px; }
+    .creno-time--resources { --creno-day-width: 120px; }
+}
+
+@media (forced-colors: active) {
+    .creno-event { border: 1px solid; }
+    .creno-day--today .creno-day__number { outline: 2px solid Highlight; }
+    .creno-toolbar__views .creno-button[aria-pressed='true'] { background: Highlight; color: HighlightText; }
+    .creno-now { background: Highlight; }
+    .creno-dot { forced-color-adjust: none; }
+    .creno-filter__item input { appearance: auto; }
+    .creno-filter__item input::before { content: none; }
+}
