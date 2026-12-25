@@ -44,6 +44,7 @@ public function move(Booking $booking, EventChange $change): Response
 ## Sommaire
 
 - [Votre premier calendrier](#votre-premier-calendrier)
+- [Avec un assistant de code](#avec-un-assistant-de-code)
 - [Pourquoi Creno ?](#pourquoi-creno-)
 - [Prérequis](#prérequis) et [installation sans Flex](#installation-sans-flex)
 - [Un exemple complet avec Doctrine](#un-exemple-complet-avec-doctrine)
@@ -121,6 +122,19 @@ final class PlanningController extends AbstractController
 
 Ouvrez `/planning` : le calendrier affiche vos deux événements. Pour les lire dans votre base, les déplacer et en créer,
 suivez l'[exemple complet](#un-exemple-complet-avec-doctrine).
+
+## Avec un assistant de code
+
+Ce dépôt contient un skill, un guide que les assistants comme Claude Code lisent tout seuls. Ils installent alors Creno étape par
+étape et évitent les erreurs courantes. À la racine de votre application :
+
+```bash
+git clone --depth 1 https://github.com/IMAMx39/creno-calendar.git /tmp/creno-calendar
+mkdir -p .claude/skills && cp -R /tmp/creno-calendar/skills/creno-calendar .claude/skills/
+```
+
+Demandez ensuite, par exemple : « Ajoute un planning de nos salles de réunion à cette application. » Pour un autre assistant,
+copiez le dossier là où il lit ses skills.
 
 ## Pourquoi Creno ?
 

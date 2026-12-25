@@ -2,6 +2,13 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## Unreleased
+
+### Added
+
+- A skill for coding assistants, in `skills/creno-calendar`: it guides them, and the beginners they help, from the installation
+  to the conflicts between repeated events.
+
 ## 0.1.0 — 2026-12-25
 
 ### Added
