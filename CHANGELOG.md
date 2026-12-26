@@ -7,7 +7,7 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 ### Added
 
 - A skill for coding assistants, in `skills/creno-calendar`: it guides them, and the beginners they help, from the installation
-  to the conflicts between repeated events.
+  to the conflicts between repeated events. `npx skills add IMAMx39/creno-calendar` installs it.
 
 ## 0.1.0 — 2026-12-25
 
