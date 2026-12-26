@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **État : 0.1.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
+> **État : 0.2.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
 > [CHANGELOG](CHANGELOG.md) (en anglais).
 
 ## Sommaire
@@ -833,4 +833,4 @@ anglais). Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.
 
 ## Licence
 
-[MIT](LICENSE)
+[Apache 2.0](LICENSE). La version 0.1.0 a été publiée sous licence MIT, et le reste.

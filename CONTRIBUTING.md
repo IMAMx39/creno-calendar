@@ -90,4 +90,4 @@ version (0.2, 0.3…) can change the API.
 
 Classes and methods marked `@internal` can change at any time. Everything else is public API.
 
-By contributing, you agree that your work is published under the [MIT license](LICENSE) of the project.
+By contributing, you agree that your work is published under the [Apache 2.0 license](LICENSE) of the project.
