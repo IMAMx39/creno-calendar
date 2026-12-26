@@ -20,7 +20,8 @@ namespace Imamx95\Creno\Calendar;
 final readonly class EventChange
 {
     /**
-     * @param \DateTimeImmutable      $end        excluded; for an all-day event, midnight after the last day (see lastDay())
+     * @param \DateTimeImmutable      $end        excluded; for an all-day event, midnight after the last day (see lastDay()).
+     *                                            Same as the start for an event without duration
      * @param bool                    $allDay     whether the event now lasts all day
      * @param string|null             $resource   id of the resource where the event is now; null = none. It comes from the browser:
      *                                            the controller must check that it exists and that the user may use it
@@ -34,7 +35,7 @@ final readonly class EventChange
         public ?string $resource = null,
         public ?\DateTimeImmutable $occurrence = null,
     ) {
-        if ($end <= $start) {
+        if ($end < $start || ($allDay && $end == $start)) {
             throw new \InvalidArgumentException(\sprintf('The event must end (%s) after it starts (%s).', $end->format('c'), $start->format('c')));
         }
     }

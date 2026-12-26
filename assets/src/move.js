@@ -85,7 +85,7 @@ export function resizePeriod({ start, end, allDay }, from, to, options) {
     }
     const step = options.snap * MINUTE;
     // The end is excluded: at midnight, the event still belongs to the day before
-    const day = startOfDay(end - 1);
+    const day = startOfDay(Math.max(start, end - 1));
     const min = Math.max(start + step, day);
     // From 24 hours, the event would leave the grid for the "all day" row
     const max = Math.min(day + DAY, start + DAY - step);
@@ -167,12 +167,13 @@ export function nextPeriod(days, now, { scrollTime, defaultDuration }) {
 }
 
 /**
- * Adds minutes and follows the grid, but a tiny gesture does not move an event that is not on the grid.
+ * Adds minutes and follows the grid, but a tiny gesture does not move an event that is not on the grid. An event that is
+ * already beyond a limit stays there: it never goes the other way.
  */
 function shiftTime(time, minutes, step, min, max) {
     if (snap(minutes * MINUTE, step) === 0) {
         return time;
     }
 
-    return Math.min(Math.max(snap(time + minutes * MINUTE, step), min), max);
+    return Math.min(Math.max(snap(time + minutes * MINUTE, step), Math.min(min, time)), Math.max(max, time));
 }

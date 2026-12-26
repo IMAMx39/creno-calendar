@@ -74,9 +74,16 @@ export class DragGesture {
         }
         this.#listeners = new AbortController();
         const { signal } = this.#listeners;
-        document.addEventListener('pointermove', (moved) => this.#move(moved.clientX, moved.clientY), { signal });
-        document.addEventListener('pointerup', () => this.#release(true), { signal });
-        document.addEventListener('pointercancel', () => this.cancel(), { signal });
+        /** @param {(event: PointerEvent) => void} listener not called for another finger, anywhere on the page */
+        const same = (listener) => (/** @type {PointerEvent} */ other) => {
+            if (other.pointerId === event.pointerId) {
+                listener(other);
+            }
+        };
+        document.addEventListener('pointermove', same(({ clientX, clientY }) => this.#move(clientX, clientY)), { signal });
+        document.addEventListener('pointerup', same(() => this.#release(true)), { signal });
+        // The browser takes the gesture back, and will not send "pointerup"
+        document.addEventListener('pointercancel', same(() => this.#release(false, true)), { signal });
         window.addEventListener('blur', () => this.cancel(), { signal });
         // The place under the pointer changes too when something scrolls
         document.addEventListener('scroll', () => this.#update(), { signal, capture: true });
@@ -152,8 +159,11 @@ export class DragGesture {
         this.#release(false);
     }
 
-    /** @param {boolean} dropped */
-    #release(dropped) {
+    /**
+     * @param {boolean} dropped
+     * @param {boolean} [ended] whether the browser has nothing more to send about this pointer
+     */
+    #release(dropped, ended = dropped) {
         const current = this.#current;
         this.#current = null;
         this.#listeners?.abort();
@@ -162,7 +172,7 @@ export class DragGesture {
         if (current?.started) {
             this.hooks.end(current.context, dropped);
             // After end(), which may click a link itself
-            ignoreNextClick(dropped);
+            ignoreNextClick(ended);
         } else if (current && dropped && !current.touch) {
             this.hooks.click(current.context);
         }

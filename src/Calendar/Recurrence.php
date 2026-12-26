@@ -17,6 +17,8 @@ use RRule\RRule;
 final class Recurrence
 {
     private const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+    /** Beyond, the library calculates dates that PHP cannot read. */
+    private const MAX_INTERVAL = 1000;
 
     /** @var array<string, string> */
     private readonly array $parts;
@@ -92,6 +94,9 @@ final class Recurrence
 
         if (isset($parts['DTSTART'])) {
             throw new \InvalidArgumentException('DTSTART is the start of the event, remove it from the rule.');
+        }
+        if ((int) ($parts['INTERVAL'] ?? 1) > self::MAX_INTERVAL) {
+            throw new \InvalidArgumentException(\sprintf('INTERVAL cannot be greater than %d.', self::MAX_INTERVAL));
         }
         // A day identifies an occurrence, even when the time of the event changes
         if (!\in_array($parts['FREQ'] ?? null, self::FREQUENCIES, true) || [] !== array_intersect_key($parts, ['BYHOUR' => 0, 'BYMINUTE' => 0, 'BYSECOND' => 0])) {

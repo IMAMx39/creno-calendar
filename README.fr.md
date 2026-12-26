@@ -188,7 +188,7 @@ version plus récente du skill, relancez la même commande.
 
 | | Version |
 |---|---|
-| PHP | 8.2 ou plus (8.4 ou plus avec Symfony 8) |
+| PHP | 8.2 ou plus (8.4.1 ou plus avec Symfony 8) |
 | Symfony | 7.4 LTS ou 8.2+ |
 | Symfony UX | StimulusBundle 2.20 ou plus, ou 3.x |
 | Assets | AssetMapper |
@@ -484,7 +484,7 @@ Seuls les événements qui ont `movable()` se déplacent. Les nouvelles dates pa
 | | |
 |---|---|
 | `$change->start` | Nouveau début |
-| `$change->end` | Nouvelle fin, exclue |
+| `$change->end` | Nouvelle fin, exclue. Égale au début pour un événement sans durée |
 | `$change->allDay` | Si l'événement dure maintenant toute la journée |
 | `$change->lastDay()` | Dernier jour d'une journée entière, inclus |
 
@@ -595,6 +595,9 @@ return $this->calendarEvents([$event], $range); // $range est obligatoire ici
 | `FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270630` | Chaque lundi et jeudi, jusqu'au 30 juin inclus |
 | `FREQ=WEEKLY;INTERVAL=2` | Toutes les deux semaines |
 | `FREQ=MONTHLY;BYDAY=-1FR` | Le dernier vendredi du mois |
+
+Donnez un jour à `UNTIL`, sans heure : avec `UNTIL=20270630T090000`, une série déplacée de 9 h à 10 h perd sa dernière date.
+`INTERVAL` ne peut pas dépasser 1000.
 
 Une réunion à 9 h reste à 9 h quand l'heure change. `repeat(null)` donne un événement ordinaire.
 
@@ -763,6 +766,9 @@ Changez les variables dans votre CSS :
     --creno-height: 800px; /* hauteur des vues semaine et jour */
 }
 ```
+
+Ces valeurs s'appliquent aussi au mode sombre. Pour y mettre une autre couleur, changez la variable dans
+`@media (prefers-color-scheme: dark)`, et dans `:root[data-theme="dark"]` si vous forcez le mode.
 
 | Variable | Rôle |
 |---|---|

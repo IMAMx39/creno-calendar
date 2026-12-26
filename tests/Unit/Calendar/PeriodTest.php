@@ -31,13 +31,29 @@ final class PeriodTest extends TestCase
     /**
      * @param class-string<CalendarRange|EventChange> $class
      */
-    #[DataProvider('provideClasses')]
-    public function testAnEmptyPeriodIsRejected(string $class): void
+    #[DataProvider('provideInvalidPeriods')]
+    public function testAnInvalidPeriodIsRejected(string $class, string $end, bool $allDay): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new $class(new \DateTimeImmutable('2026-12-24'), new \DateTimeImmutable($end), $allDay);
+    }
+
+    /**
+     * @return iterable<string, array{class-string<CalendarRange|EventChange>, string, bool}>
+     */
+    public static function provideInvalidPeriods(): iterable
+    {
+        yield 'empty range' => [CalendarRange::class, '2026-12-24', false];
+        yield 'reversed range' => [CalendarRange::class, '2026-12-23', false];
+        yield 'change of no day' => [EventChange::class, '2026-12-24', true];
+        yield 'reversed change' => [EventChange::class, '2026-12-23 23:59', false];
+    }
+
+    public function testAnEventWithoutDurationCanMove(): void
     {
         $date = new \DateTimeImmutable('2026-12-24 09:00');
 
-        $this->expectException(\InvalidArgumentException::class);
-        new $class($date, $date);
+        self::assertSame($date, (new EventChange($date, $date))->end);
     }
 
     /**

@@ -19,6 +19,26 @@ async function open(page, colorScheme, ...styles) {
 const month = (page) => page.locator('.creno-month');
 const variable = (page, name) => page.locator('.creno-calendar').evaluate((element, property) => getComputedStyle(element).getPropertyValue(property).trim(), name);
 
+test.describe('variables on :root', () => {
+    for (const [system, forced] of [['light', null], ['dark', null], ['light', 'dark'], ['dark', 'light']]) {
+        test(`${system} system, data-theme="${forced ?? ''}"`, async ({ page }) => {
+            await open(page, system);
+            await page.evaluate((value) => {
+                if (value !== null) {
+                    document.documentElement.setAttribute('data-theme', value);
+                }
+                // The application often loads its styles before the ones of the calendar
+                const style = document.createElement('style');
+                style.textContent = ':root { --creno-accent: #0f766e; }';
+                document.head.prepend(style);
+            }, forced);
+
+            expect(await variable(page, '--creno-accent')).toBe('#0f766e');
+            expect(await variable(page, '--creno-surface')).toBe((forced ?? system) === 'dark' ? '#1a1a1d' : '#ffffff');
+        });
+    }
+});
+
 test.describe('Bootstrap', () => {
     const BOOTSTRAP = `
         :root { --bs-body-bg: #f0f0f0; --bs-body-color: #222222; --bs-border-radius-lg: 3px; --bs-border-radius: 2px; --bs-primary: #aa0000; }

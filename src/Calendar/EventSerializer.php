@@ -17,6 +17,9 @@ final class EventSerializer
     private const DATE = 'Y-m-d';
     private const DATE_TIME = 'Y-m-d\TH:i:s';
     private const DAY = 86400;
+    /** Dates that the calendar can read: their year has four digits. */
+    private const FIRST = '0001-01-01T00:00:00';
+    private const LAST = '9999-12-31T23:59:59';
 
     /**
      * @param string|null $timezone time zone of the calendar; null or empty = default time zone of PHP
@@ -33,7 +36,7 @@ final class EventSerializer
     {
         return $event->toArray(function (\DateTimeImmutable $start, \DateTimeImmutable $end, bool $allDay): array {
             if ($allDay) {
-                return [$start->format(self::DATE), $end->format(self::DATE)];
+                return [self::readable($start)->format(self::DATE), self::readable($end)->format(self::DATE)];
             }
 
             $wallStart = $this->toWallTime($start);
@@ -43,7 +46,7 @@ final class EventSerializer
                 $wallEnd = self::addSeconds($wallStart, $end->getTimestamp() - $start->getTimestamp());
             }
 
-            return [$wallStart->format(self::DATE_TIME), $wallEnd->format(self::DATE_TIME)];
+            return [self::readable($wallStart)->format(self::DATE_TIME), self::readable($wallEnd)->format(self::DATE_TIME)];
         });
     }
 
@@ -100,7 +103,7 @@ final class EventSerializer
     }
 
     /**
-     * @throws \InvalidArgumentException if a date is invalid, or if the end is not after the start
+     * @throws \InvalidArgumentException if a date is invalid, or if the end is before the start
      */
     public function createChange(string $start, string $end, ?string $resource = null, ?string $occurrence = null): EventChange
     {
@@ -109,16 +112,18 @@ final class EventSerializer
         }
 
         return new EventChange(
-            ...$this->parsePeriod($start, $end),
+            ...$this->parsePeriod($start, $end, true),
             resource: $resource,
             occurrence: null === $occurrence ? null : new \DateTimeImmutable($occurrence, new \DateTimeZone(date_default_timezone_get())),
         );
     }
 
     /**
+     * @param bool $canBeEmpty whether a period with a time can end when it starts
+     *
      * @return array{\DateTimeImmutable, \DateTimeImmutable, bool}
      */
-    private function parsePeriod(string $start, string $end): array
+    private function parsePeriod(string $start, string $end, bool $canBeEmpty = false): array
     {
         $allDay = self::isDate($start);
         if ($allDay !== self::isDate($end)) {
@@ -134,7 +139,7 @@ final class EventSerializer
         $wallStart = new \DateTimeImmutable($start, $utc);
         $wallEnd = new \DateTimeImmutable($end, $utc);
         // To check before the conversion: 02:30 can become 03:30, and end up after 03:00
-        if ($wallEnd <= $wallStart) {
+        if ($wallEnd < $wallStart || (!$canBeEmpty && $wallEnd == $wallStart)) {
             throw new \InvalidArgumentException(\sprintf('The period must end (%s) after it starts (%s).', $end, $start));
         }
 
@@ -167,7 +172,18 @@ final class EventSerializer
      */
     private function toWallTime(\DateTimeImmutable $date): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($date->setTimezone($this->getTimezone())->format(self::DATE_TIME), new \DateTimeZone('UTC'));
+        // Not with a text: PHP cannot read the year 10000
+        return self::addSeconds($date, $this->getTimezone()->getOffset($date))->setTimezone(new \DateTimeZone('UTC'));
+    }
+
+    /**
+     * An event "without an end" often ends on 9999-12-31, and even one day later once this day is included.
+     */
+    private static function readable(\DateTimeImmutable $date): \DateTimeImmutable
+    {
+        $utc = new \DateTimeZone('UTC');
+
+        return min(max($date, new \DateTimeImmutable(self::FIRST, $utc)), new \DateTimeImmutable(self::LAST, $utc));
     }
 
     /**

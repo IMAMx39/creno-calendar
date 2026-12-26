@@ -180,6 +180,52 @@ final class EventSerializerTest extends TestCase
         self::assertSame(['2027-10-31T02:45:00', '2027-10-31T03:15:00'], self::period(new EventSerializer('Europe/Paris'), $event));
     }
 
+    #[DataProvider('provideFarDates')]
+    public function testFarDatesStayReadableByTheBrowser(Event $event, string $start, string $end): void
+    {
+        self::assertSame([$start, $end], self::period(new EventSerializer('Europe/Paris'), $event));
+    }
+
+    /**
+     * @return iterable<string, array{Event, string, string}>
+     */
+    public static function provideFarDates(): iterable
+    {
+        $day = new \DateTimeImmutable('2026-12-24 08:00 UTC');
+
+        // Often means "without an end" in a database
+        yield 'last day' => [Event::allDay(1, 'Contract', $day, new \DateTimeImmutable('9999-12-31')), '2026-12-24', '9999-12-31'];
+        yield 'last second' => [Event::create(1, 'Contract', $day, new \DateTimeImmutable('9999-12-31 23:59:59 UTC')), '2026-12-24T09:00:00', '9999-12-31T23:59:59'];
+        yield 'after' => [Event::create(1, 'Contract', $day, new \DateTimeImmutable('+12000-01-01 UTC')), '2026-12-24T09:00:00', '9999-12-31T23:59:59'];
+        yield 'before our era' => [Event::create(1, 'Contract', new \DateTimeImmutable('-0044-03-15 UTC'), $day), '0001-01-01T00:00:00', '2026-12-24T09:00:00'];
+    }
+
+    #[DataProvider('provideMomentsWithoutDuration')]
+    public function testAnEventWithoutDurationCanMove(string $time, string $expected): void
+    {
+        $change = (new EventSerializer('Europe/Paris'))->createChange($time, $time);
+
+        self::assertSame($expected, $change->start->format('Y-m-d H:i'));
+        self::assertSame($expected, $change->end->format('Y-m-d H:i'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideMomentsWithoutDuration(): iterable
+    {
+        yield 'winter' => ['2026-12-24T09:00:00', '2026-12-24 08:00'];
+        yield 'missing hour' => ['2027-03-28T02:30:00', '2027-03-28 01:30'];
+        yield 'repeated hour' => ['2027-10-31T02:30:00', '2027-10-31 00:30'];
+    }
+
+    public function testARangeWithoutDurationIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must end');
+        (new EventSerializer('Europe/Paris'))->createRange('2026-12-24T09:00:00', '2026-12-24T09:00:00');
+    }
+
     public function testAWeekAcrossTwoYears(): void
     {
         $range = (new EventSerializer('Europe/Paris'))->createRange('2026-12-28T00:00:00', '2027-01-04T00:00:00');
@@ -230,7 +276,6 @@ final class EventSerializerTest extends TestCase
         yield 'invalid UTF-8' => ["\xff", '2026-12-25', 'Invalid date'];
         yield 'date and time mixed' => ['2026-12-24', '2026-12-25T10:00:00', 'must both be dates'];
         yield 'empty day' => ['2026-12-24', '2026-12-24', 'must end'];
-        yield 'empty time' => ['2026-12-24T09:00:00', '2026-12-24T09:00:00', 'must end'];
         yield 'end before the start' => ['2026-12-24T09:00:00', '2026-12-24T08:00:00', 'must end'];
         yield 'end before the start, in the missing hour' => ['2027-03-28T03:00:00', '2027-03-28T02:30:00', 'must end'];
     }
