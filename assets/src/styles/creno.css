@@ -1,11 +1,12 @@
 /*
  * Creno: month, week and day calendar.
- * Customization: override the --creno-* variables on :root or on a parent element.
+ * Customization: override the --creno-* variables on :root or on a parent element. The :where() below let the application
+ * win, whatever the order of the style sheets.
  * The font is the one of the page, unless --creno-font is defined.
  * Dark theme: automatic (prefers-color-scheme), or forced with data-theme="dark" on <html>.
  */
 
-:root {
+:where(:root) {
     --creno-radius: 12px;
     --creno-button-radius: 8px;
     --creno-surface: #ffffff;
@@ -24,7 +25,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
+    :where(:root:not([data-theme='light'])) {
         --creno-surface: #1a1a1d;
         --creno-subtle: #141416;
         --creno-text: #f4f4f5;
@@ -37,7 +38,7 @@
     }
 }
 
-:root[data-theme='dark'] {
+:where(:root[data-theme='dark']) {
     --creno-surface: #1a1a1d;
     --creno-subtle: #141416;
     --creno-text: #f4f4f5;

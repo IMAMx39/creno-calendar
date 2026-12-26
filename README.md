@@ -184,7 +184,7 @@ skill, run the same command again.
 
 | | Version |
 |---|---|
-| PHP | 8.2 or later (8.4 or later with Symfony 8) |
+| PHP | 8.2 or later (8.4.1 or later with Symfony 8) |
 | Symfony | 7.4 LTS or 8.2+ |
 | Symfony UX | StimulusBundle 2.20 or later, or 3.x |
 | Assets | AssetMapper |
@@ -480,7 +480,7 @@ Only the events that have `movable()` can be moved. The new dates are sent to it
 | | |
 |---|---|
 | `$change->start` | New start |
-| `$change->end` | New end, excluded |
+| `$change->end` | New end, excluded. Same as the start for an event without duration |
 | `$change->allDay` | Whether the event now lasts all day |
 | `$change->lastDay()` | Last day of an all-day event, included |
 
@@ -590,6 +590,9 @@ return $this->calendarEvents([$event], $range); // $range is required here
 | `FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270630` | Every Monday and Thursday, until June 30 included |
 | `FREQ=WEEKLY;INTERVAL=2` | Every two weeks |
 | `FREQ=MONTHLY;BYDAY=-1FR` | The last Friday of the month |
+
+Give a day to `UNTIL`, without a time: with `UNTIL=20270630T090000`, a series moved from 9:00 to 10:00 loses its last date.
+`INTERVAL` cannot be greater than 1000.
 
 A meeting at 9:00 stays at 9:00 when the clocks change. `repeat(null)` is an ordinary event.
 
@@ -753,6 +756,9 @@ Change the variables in your CSS:
     --creno-height: 800px; /* height of the week and day views */
 }
 ```
+
+These values also apply to the dark mode. For another color there, change the variable in
+`@media (prefers-color-scheme: dark)`, and in `:root[data-theme="dark"]` if you force the mode.
 
 | Variable | Role |
 |---|---|

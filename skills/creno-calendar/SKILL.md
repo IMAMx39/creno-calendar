@@ -130,7 +130,7 @@ and the repeated events make the obvious query wrong.
 | An event cannot be dragged | It has no `movable()` address |
 | A moved event goes back without a clear reason | The answer of the request in the network tab: the console says what Creno expected |
 | "Recurring events need the rlanvin/php-rrule package", or an error about the period to show | `composer require rlanvin/php-rrule`, and give the period: `calendarEvents($events, $range)` |
-| The colors do not change with `--creno-…` variables on `:root` | In 0.1.0, the style sheet of Creno is loaded after the one of the application and wins. Put the variables on `body` instead |
+| The colors do not change with `--creno-…` variables on `:root` | A bug of 0.1.0, where the style sheet of Creno wins. Update the package, or put the variables on `body` |
 | The hours are shifted | The time zone of PHP. See "Time zones" in the README |
 
 ## Finish

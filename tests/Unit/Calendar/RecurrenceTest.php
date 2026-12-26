@@ -205,6 +205,8 @@ final class RecurrenceTest extends TestCase
         yield 'count and until' => ['FREQ=DAILY;COUNT=2;UNTIL=20261231', 'UNTIL'];
         yield 'day that does not exist' => ['FREQ=DAILY;UNTIL=20260230', 'UNTIL=20260230 is not a date'];
         yield 'invalid time' => ['FREQ=DAILY;UNTIL=20261224T250000', 'is not a date'];
+        yield 'interval of millions of years' => ['FREQ=YEARLY;INTERVAL=1000000000', 'INTERVAL cannot be greater than 1000'];
+        yield 'interval too long for an integer' => ['FREQ=DAILY;INTERVAL=99999999999999999999', 'INTERVAL cannot be greater than 1000'];
         yield 'relative date' => ['FREQ=DAILY;UNTIL=TOMORROW', 'is not a date'];
     }
 

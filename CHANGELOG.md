@@ -9,6 +9,24 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 - A skill for coding assistants, in `skills/creno-calendar`: it guides them, and the beginners they help, from the installation
   to the conflicts between repeated events. `npx skills add IMAMx39/creno-calendar` installs it.
 
+### Changed
+
+- `EventChange` accepts an end equal to its start, for an event with a time: an event without duration could be shown, but
+  never moved. **If your controller expects the end to be after the start, check it there.** Whole days and `CalendarRange`
+  do not change.
+
+### Fixed
+
+- An event that ends on 9999-12-31, often used for "without an end", no longer prevents all the events from being shown.
+- The `--creno-…` variables set on `:root` now work whatever the order of the style sheets. They also apply to the dark mode.
+- A move never goes the wrong way: an event shorter than the step became longer when it was shortened, and an event close to
+  midnight went back when it was moved down.
+- An event without duration at midnight can be extended.
+- When the browser interrupts a move made with a finger, the clicks of the keyboard and of the screen readers are no longer
+  blocked. Another finger on the screen no longer moves the event.
+- `Event::repeat()` explains that `INTERVAL` cannot be greater than 1000, instead of failing with an error of PHP.
+- README: Symfony 8 needs PHP 8.4.1, and `UNTIL` is safer with a day than with a time.
+
 ## 0.1.0 — 2026-12-25
 
 ### Added

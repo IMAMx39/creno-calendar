@@ -16,6 +16,7 @@ const point = (day) => ({ clientX: (day % 7) * 100 + 50, clientY: Math.floor(day
 function pointer(type, day, { target = document, ...options } = {}) {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...point(day), ...options });
     Object.defineProperty(event, 'pointerType', { value: options.pointerType ?? 'mouse' });
+    Object.defineProperty(event, 'pointerId', { value: options.pointerId ?? 1 });
     target.dispatchEvent(event);
 }
 
@@ -394,7 +395,11 @@ describe('finger', () => {
     const blocks = (type) => !document.querySelector('.creno-day').dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
 
     beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+        // After a release, the next click is ignored until a timer: it must not last until the next test
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+    });
 
     it('moves an event after a long press', () => {
         pointer('pointerdown', 24, { target: meeting(), ...touch });
@@ -445,5 +450,34 @@ describe('finger', () => {
         pointer('pointerup', 22, touch);
 
         expect(onSelect.mock.calls).toEqual([[{ start: '2026-12-22', end: '2026-12-23', allDay: true }]]);
+    });
+
+    it('is the only one that moves the event', () => {
+        pointer('pointerdown', 24, { target: meeting(), ...touch });
+        vi.advanceTimersByTime(500);
+        pointer('pointermove', 22, touch);
+        for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+            pointer(type, 5, { pointerId: 2, ...touch });
+        }
+        expect([changes.length, all('.creno-event--preview').map(dayOf)]).toEqual([0, [22]]);
+
+        pointer('pointerup', 22, touch);
+        expect(changes[0].period.start).toBe('2026-12-22T09:00:00');
+    });
+
+    it('does not block the clicks of the page when the browser takes the gesture back', () => {
+        const click = vi.fn();
+        const other = document.createElement('button');
+        other.addEventListener('click', click);
+        document.body.append(other);
+        pointer('pointerdown', 24, { target: meeting(), ...touch });
+        vi.advanceTimersByTime(500);
+        pointer('pointercancel', 24, touch);
+        vi.advanceTimersByTime(1);
+
+        // From the keyboard or a screen reader: no pointer event comes first
+        other.click();
+        expect(click).toHaveBeenCalledOnce();
+        expect(changes).toEqual([]);
     });
 });
