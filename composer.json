@@ -2,7 +2,7 @@
     "name": "imamx95/creno-calendar",
     "description": "Month, week and day calendar for Symfony UX: drag and drop, no build step, no JavaScript dependency",
     "type": "symfony-bundle",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "keywords": ["symfony-ux", "calendar", "schedule", "planning", "agenda", "stimulus", "turbo", "asset-mapper"],
     "authors": [{ "name": "Imam MAASSOU" }],
     "require": {

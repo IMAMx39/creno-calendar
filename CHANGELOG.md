@@ -2,7 +2,9 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
-## Unreleased
+## 0.2.0 — 2026-12-26
+
+To update: `composer require imamx95/creno-calendar:^0.2`.
 
 ### Added
 
@@ -11,6 +13,7 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 
 ### Changed
 
+- The license is now Apache 2.0. Version 0.1.0 stays under the MIT license.
 - `EventChange` accepts an end equal to its start, for an event with a time: an event without duration could be shown, but
   never moved. **If your controller expects the end to be after the start, check it there.** Whole days and `CalendarRange`
   do not change.
