@@ -129,12 +129,18 @@ Ce dépôt contient un skill, un guide que les assistants comme Claude Code lise
 étape et évitent les erreurs courantes. À la racine de votre application :
 
 ```bash
-git clone --depth 1 https://github.com/IMAMx39/creno-calendar.git /tmp/creno-calendar
-mkdir -p .claude/skills && cp -R /tmp/creno-calendar/skills/creno-calendar .claude/skills/
+npx skills add IMAMx39/creno-calendar
 ```
 
-Demandez ensuite, par exemple : « Ajoute un planning de nos salles de réunion à cette application. » Pour un autre assistant,
-copiez le dossier là où il lit ses skills.
+La commande demande quel assistant vous utilisez. Sans Node.js, pour Claude Code :
+
+```bash
+curl -fsSL --create-dirs -o ".claude/skills/creno-calendar/#1" \
+  "https://raw.githubusercontent.com/IMAMx39/creno-calendar/main/skills/creno-calendar/{SKILL.md,references/conflicts.md}"
+```
+
+Demandez ensuite, par exemple : « Ajoute un planning de nos salles de réunion à cette application. » Pour obtenir une
+version plus récente du skill, relancez la même commande.
 
 ## Pourquoi Creno ?
 
