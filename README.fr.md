@@ -686,7 +686,7 @@ public function move(Booking $booking, EventChange $change, EntityManagerInterfa
 
 ```php
 #[Route('/calendar/{calendarToken:user}.ics', name: 'calendar_file', methods: ['GET'])]
-public function file(User $user, BookingRepository $bookings): Response
+public function export(User $user, BookingRepository $bookings): Response
 {
     // findFor() est une requête de votre repository : les événements de cet utilisateur, par exemple depuis un an
     $events = array_map(
