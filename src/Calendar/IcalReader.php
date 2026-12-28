@@ -28,6 +28,12 @@ final class IcalReader
 {
     /** Occurrences of a series, from its start: about 60 years for an event of every day. */
     private const MAX_OCCURRENCES = 25000;
+    /** Occurrences of all the series of a file, from their start. */
+    private const MAX_FILE_OCCURRENCES = 300000;
+    /** Seconds: a rule without any date, such as February 30, takes time and has no occurrence to count. */
+    private const MAX_TIME = 5;
+    /** Events to show. */
+    private const MAX_EVENTS = 10000;
 
     /**
      * @internal
@@ -38,8 +44,8 @@ final class IcalReader
     }
 
     /**
-     * The canceled events, the ones repeated several times a day by FREQ=HOURLY, and the ones that cannot be understood, are
-     * left out.
+     * The canceled events, the ones that cannot be understood, and the ones with an unusual rule such as FREQ=HOURLY, are left
+     * out.
      *
      * @param string        $content  content of the file, and not its path
      * @param CalendarRange $range    period to read: a series becomes its occurrences of this period
@@ -47,7 +53,7 @@ final class IcalReader
      *
      * @return list<Event>
      *
-     * @throws \InvalidArgumentException if the content is not an iCalendar file
+     * @throws \InvalidArgumentException if the content is not an iCalendar file, or if it has too many events
      */
     public function read(string $content, CalendarRange $range, string $untitled = '…'): array
     {
@@ -77,14 +83,20 @@ final class IcalReader
         }
 
         $limit = Settings::$maxRecurrences;
-        Settings::$maxRecurrences = self::MAX_OCCURRENCES;
+        // This class has its own limits
+        Settings::$maxRecurrences = -1;
         try {
             $events = [];
+            $count = 0;
+            $deadline = hrtime(true) + self::MAX_TIME * 1_000_000_000;
             foreach ($groups as $uid => $group) {
                 try {
-                    array_push($events, ...$this->readGroup((string) $uid, $group, $range, $untitled));
-                } catch (\Exception) {
+                    array_push($events, ...$this->readGroup((string) $uid, $group, $range, $untitled, $count));
+                } catch (\Throwable) {
                     // A mistake in an event must not hide the others
+                }
+                if ($count > self::MAX_FILE_OCCURRENCES || \count($events) > self::MAX_EVENTS || hrtime(true) > $deadline) {
+                    throw new \InvalidArgumentException('This iCalendar file has too many events, or too complex ones.');
                 }
             }
         } finally {
@@ -96,10 +108,11 @@ final class IcalReader
 
     /**
      * @param non-empty-list<VEvent> $group
+     * @param int                    $count occurrences already read in the file
      *
      * @return list<Event>
      */
-    private function readGroup(string $uid, array $group, CalendarRange $range, string $untitled): array
+    private function readGroup(string $uid, array $group, CalendarRange $range, string $untitled, int &$count): array
     {
         $isSeries = \count($group) > 1;
         foreach ($group as $event) {
@@ -114,8 +127,17 @@ final class IcalReader
 
         $utc = new \DateTimeZone('UTC');
         [$wallStart, $wallEnd] = $this->serializer->toWallRange($range);
+        // The occurrences before the period are only counted: reading them is slow
+        $first = $range->start->getTimestamp() - $this->longestDuration($group);
+        $last = $count + self::MAX_OCCURRENCES;
         $events = [];
         for ($iterator = new EventIterator($group, null, $this->serializer->getTimezone()); null !== $start = $iterator->getDtStart(); $iterator->next()) {
+            if (++$count > $last) {
+                throw new \InvalidArgumentException('This event has too many occurrences.');
+            }
+            if ($start->getTimestamp() < $first) {
+                continue;
+            }
             $event = $iterator->getEventObject();
             // The iterator does not read the duration of an occurrence changed alone
             $end = isset($event->DURATION) ? $start->add($event->DURATION->getDateInterval()) : $iterator->getDtEnd() ?? $start;
@@ -147,8 +169,35 @@ final class IcalReader
     }
 
     /**
-     * The iterator goes hour by hour when a rule has BYHOUR. If no hour is right, it never stops, or only in the year 9999: a
-     * file from another site must not be able to block the server.
+     * Longest duration of the events, in seconds, with a margin for the time zones and the clock changes.
+     *
+     * @param non-empty-list<VEvent> $group
+     */
+    private function longestDuration(array $group): int
+    {
+        $longest = 0;
+        foreach ($group as $event) {
+            $start = $event->DTSTART ?? null;
+            $end = $event->DTEND ?? null;
+            $start = $start instanceof DateTime ? $start->getDateTime($this->serializer->getTimezone()) : null;
+            if (null === $start) {
+                continue;
+            }
+            $last = match (true) {
+                isset($event->DURATION) => $start->add($event->DURATION->getDateInterval()),
+                $end instanceof DateTime => $end->getDateTime($this->serializer->getTimezone()),
+                default => null,
+            };
+            $longest = max($longest, null === $last ? 0 : $last->getTimestamp() - $start->getTimestamp());
+        }
+
+        return $longest + 3 * 86400;
+    }
+
+    /**
+     * The file can come from another site, and must not be able to block the server. The iterator looks for the next date
+     * without a limit: some rules never have one, or only after thousands of years. It also ignores some parts, and would show
+     * wrong dates. Only the rules that it calculates well are accepted: they are the ones of the usual applications.
      *
      * @param array<string, mixed> $parts
      * @param mixed                $start property DTSTART of the event
@@ -161,30 +210,60 @@ final class IcalReader
     {
         $parts = array_change_key_case($parts, \CASE_UPPER);
         $frequency = \is_string($parts['FREQ'] ?? null) ? strtoupper($parts['FREQ']) : '';
-        if (!\in_array($frequency, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) {
-            throw new \InvalidArgumentException('An event is repeated once a day at most.');
-        }
-        if (!isset($parts['BYHOUR'])) {
-            return $parts;
-        }
 
-        $hours = [];
-        foreach ((array) $parts['BYHOUR'] as $hour) {
-            if (!\is_string($hour) || 1 !== preg_match('/^\d{1,2}$/', $hour) || (int) $hour > 23) {
-                throw new \InvalidArgumentException('BYHOUR must be between 0 and 23.');
+        // Without a leading zero: the iterator does not find the month "02"
+        foreach (['INTERVAL' => 1000, 'BYMONTH' => 12, 'BYMONTHDAY' => 31, 'BYYEARDAY' => 366, 'BYWEEKNO' => 53, 'BYSETPOS' => 366, 'BYHOUR' => 23] as $name => $max) {
+            if (isset($parts[$name])) {
+                $signed = \in_array($name, ['BYMONTHDAY', 'BYYEARDAY', 'BYWEEKNO', 'BYSETPOS'], true);
+                $parts[$name] = self::numbers($parts[$name], $signed ? -$max : ('BYHOUR' === $name ? 0 : 1), $max);
             }
-            $hours[] = (string) (int) $hour;
         }
-        if ($start instanceof DateTime && (!$start->hasTime() || $hours === [$start->getDateTime()?->format('G')])) {
+        $interval = (int) ($parts['INTERVAL'][0] ?? 1);
+        $parts['INTERVAL'] = (string) $interval;
+        if (isset($parts['BYDAY'])) {
+            $parts['BYDAY'] = array_values(array_unique(array_map(static fn (mixed $day): string => \is_string($day) ? strtoupper(trim($day)) : '', (array) $parts['BYDAY'])));
+        }
+        if (isset($parts['BYHOUR']) && $start instanceof DateTime && (!$start->hasTime() || $parts['BYHOUR'] === [$start->getDateTime()?->format('G')])) {
             // Same hour as the start: the rule says it twice
             unset($parts['BYHOUR']);
-        } elseif ('DAILY' === $frequency && '1' !== (string) ($parts['INTERVAL'] ?? '1')) {
-            // "Every 7 days, on Tuesday", from a Monday: never
-            throw new \InvalidArgumentException('BYHOUR and INTERVAL cannot be used together.');
-        } else {
-            $parts['BYHOUR'] = $hours;
         }
 
-        return $parts;
+        $names = array_values(array_intersect(['BYMONTH', 'BYMONTHDAY', 'BYYEARDAY', 'BYWEEKNO', 'BYDAY', 'BYHOUR', 'BYSETPOS'], array_keys($parts)));
+        $days = \is_array($parts['BYDAY'] ?? null) ? $parts['BYDAY'] : [];
+        // "The fifth Monday", but not the ninth one
+        $setSize = [] === $days ? 31 : 5 * \count($days);
+        $isSafe = match ($frequency) {
+            // "Every 7 days, on Tuesday", from a Monday: never
+            'DAILY' => \in_array($names, [[], ['BYDAY'], ['BYMONTH', 'BYDAY']], true) && ([] === $days || 0 !== $interval % 7)
+                || 1 === $interval && \in_array($names, [['BYHOUR'], ['BYDAY', 'BYHOUR'], ['BYMONTH', 'BYDAY', 'BYHOUR']], true),
+            'WEEKLY' => [] === array_diff($names, ['BYDAY', 'BYHOUR']),
+            'MONTHLY' => [] === array_diff($names, ['BYMONTHDAY', 'BYDAY', 'BYSETPOS']),
+            'YEARLY' => [] === $names
+                || \in_array('BYMONTH', $names, true) && [] === array_diff($names, ['BYMONTH', 'BYMONTHDAY', 'BYDAY', 'BYSETPOS'])
+                // After 400 years, the days of the week are the same again
+                || 1 === $interval && (['BYYEARDAY'] === $names || ['BYWEEKNO'] === $names || ['BYWEEKNO', 'BYDAY'] === $names && [] === preg_grep('/\d/', $days)),
+            default => false,
+        };
+        foreach (\is_array($parts['BYSETPOS'] ?? null) ? $parts['BYSETPOS'] : [] as $position) {
+            $isSafe = $isSafe && abs((int) $position) <= $setSize;
+        }
+
+        return $isSafe ? $parts : throw new \InvalidArgumentException('This rule is not supported.');
+    }
+
+    /**
+     * @return non-empty-list<string>
+     */
+    private static function numbers(mixed $values, int $min, int $max): array
+    {
+        $numbers = [];
+        foreach ((array) $values as $value) {
+            if (!\is_string($value) && !\is_int($value) || 1 !== preg_match('/^[+-]?\d{1,4}$/', (string) $value) || (int) $value < $min || (int) $value > $max || 0 === (int) $value && 0 !== $min) {
+                throw new \InvalidArgumentException('A number of the rule is not valid.');
+            }
+            $numbers[] = (string) (int) $value;
+        }
+
+        return [] === $numbers ? throw new \InvalidArgumentException('A number of the rule is missing.') : array_values(array_unique($numbers));
     }
 }

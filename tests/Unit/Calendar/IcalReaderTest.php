@@ -81,8 +81,11 @@ final class IcalReaderTest extends TestCase
             [],
         ];
         yield 'canceled' => [self::event('DTSTART:20261224T080000Z', 'STATUS:CANCELLED'), []];
-        foreach (['FREQ=SECONDLY', 'FREQ=MINUTELY', 'FREQ=HOURLY', 'FREQ=DAILY;BYHOUR=30', 'FREQ=WEEKLY;BYDAY=MO;BYHOUR=25', 'FREQ=WEEKLY;BYHOUR=x', 'FREQ=DAILY;INTERVAL=7;BYDAY=TU;BYHOUR=9,10', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', 'FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30'] as $rule) {
+        foreach (['FREQ=SECONDLY', 'FREQ=MINUTELY', 'FREQ=HOURLY', 'FREQ=DAILY;BYHOUR=30', 'FREQ=WEEKLY;BYDAY=MO;BYHOUR=25', 'FREQ=WEEKLY;BYHOUR=x', 'FREQ=DAILY;INTERVAL=7;BYDAY=TU;BYHOUR=9,10', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', 'FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30', 'FREQ=YEARLY;BYYEARDAY=5;BYDAY=SU', 'FREQ=YEARLY;INTERVAL=400;BYWEEKNO=53', 'FREQ=YEARLY;BYMONTH=13', 'FREQ=MONTHLY;BYDAY=MO;BYSETPOS=9', 'FREQ=MONTHLY;BYMONTHDAY=32', 'FREQ=DAILY;INTERVAL=7;BYDAY=TU', 'FREQ=DAILY;BYMONTH=1', 'FREQ=DAILY;INTERVAL=99999999999', 'FREQ=WEEKLY;BYDAY=XX'] as $rule) {
             yield 'rule without an end or a meaning, '.$rule => [self::event('DTSTART:20260105T080000Z', 'RRULE:'.$rule), []];
+        }
+        foreach (['FREQ=YEARLY;BYMONTH=12', 'FREQ=YEARLY;BYMONTH=012;BYMONTHDAY=024', 'FREQ=YEARLY;BYMONTH=12;BYDAY=TH;BYSETPOS=4', 'FREQ=YEARLY;BYDAY=4TH;BYMONTH=12;WKST=SU', 'FREQ=MONTHLY;BYDAY=4TH', 'FREQ=MONTHLY;BYMONTHDAY=-8', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=18', 'FREQ=DAILY;BYMONTH=12;BYDAY=TH', 'FREQ=WEEKLY;INTERVAL=01;BYDAY=TH', 'FREQ=YEARLY;BYWEEKNO=52;BYDAY=TH', 'FREQ=YEARLY;BYYEARDAY=358'] as $rule) {
+            yield 'usual rule, '.$rule => [self::event('DTSTART;VALUE=DATE:20201224', 'RRULE:'.$rule), ['a@2026-12-24 | Event | 2026-12-24 | 2026-12-25']];
         }
         yield 'hour said twice' => [self::event('DTSTART:20261221T080000Z', 'RRULE:FREQ=WEEKLY;BYDAY=MO;BYHOUR=08'), ['a@2026-12-21T090000 | Event | 2026-12-21T09:00:00 | 2026-12-21T09:00:00']];
         yield 'two hours a day' => [self::event('DTSTART:20261224T080000Z', 'RRULE:FREQ=DAILY;BYHOUR=08,14;COUNT=3'), [
@@ -148,6 +151,23 @@ final class IcalReaderTest extends TestCase
         self::assertCount(1, self::read(self::event('DTSTART;VALUE=DATE:19501224', 'RRULE:FREQ=YEARLY')));
         self::assertCount(7, self::read(self::event('DTSTART:20000101T080000Z', 'RRULE:FREQ=DAILY')));
         self::assertSame($limit, Settings::$maxRecurrences);
+    }
+
+    public function testALongEventStartedBeforeThePeriod(): void
+    {
+        self::assertSame(
+            ['a@2026-12-01 | Event | 2026-12-01 | 2026-12-23'],
+            self::read(self::event('DTSTART;VALUE=DATE:20260101', 'DTEND;VALUE=DATE:20260123', 'RRULE:FREQ=MONTHLY')),
+        );
+    }
+
+    public function testAFileWithTooManyOccurrencesIsRefused(): void
+    {
+        $events = array_map(static fn (int $id): string => str_replace('UID:a', 'UID:'.$id, self::event('DTSTART:19700101T080000Z', 'RRULE:FREQ=DAILY')), range(1, 20));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('too many events');
+        self::read(implode("\n", $events));
     }
 
     public function testAnotherEncoding(): void

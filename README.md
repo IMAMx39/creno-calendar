@@ -728,10 +728,11 @@ public function events(CalendarRange $range, IcalReader $reader, HttpClientInter
 - **If your users give the address**, someone can use it to reach your internal network. Wrap the client in the
   `NoPrivateNetworkHttpClient` of Symfony.
 - The events cannot be moved. To change their color: `array_map(fn (Event $event) => $event->color('#0a7'), $events)`.
-- Recurring events are supported, with their exceptions. Canceled events, events repeated every hour, and events with a
-  mistake are left out. The additional dates (`RDATE`) of an event that also has a rule are ignored.
+- Recurring events are supported, with their exceptions. Canceled events, events with a mistake, and unusual rules
+  such as `FREQ=HOURLY` are left out. The additional dates (`RDATE`) of an event that also has a rule are ignored.
 - An event without a title is shown as “…”: `$reader->read($content, $range, untitled: 'Busy')` changes it.
-- A content that is not an iCalendar file throws an `\InvalidArgumentException`.
+- A content that is not an iCalendar file, or that has too many events, throws an `\InvalidArgumentException`. If the file
+  comes from someone else, also limit the size that you download.
 
 ## All-day events
 
