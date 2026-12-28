@@ -174,6 +174,16 @@ describe('month view', () => {
         expect(title()).toBe('Tuesday, December 1, 2026');
     });
 
+    it('marks the events with a time that stay on one day, for the themes', () => {
+        create({}, [
+            at('a', '09:00', '10:00'),
+            event('b', '2026-12-22', '2026-12-23'),
+            event('c', '2026-12-22T22:00:00', '2026-12-23T02:00:00'),
+        ]);
+
+        expect(texts('.creno-event--single .creno-event__title')).toEqual(['Event a']);
+    });
+
     it('cuts an event at the end of the week', () => {
         create({}, [event('a', '2026-12-12', '2026-12-16')]);
         const [first, second] = all('.creno-event');

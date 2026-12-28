@@ -1,0 +1,105 @@
+/*
+ * Creno: Mosaïque theme. Each day is a tile, for teams and tablets.
+ * In addition to creno.css, in any order: import '@imamx95/creno-calendar/styles/creno-mosaique.css';
+ *
+ * Dark mode: the one of creno.css, automatic (prefers-color-scheme) or forced with data-theme on <html>.
+ * The variables are set on the calendar with zero specificity:
+ * .creno-calendar { --creno-radius: 0; } is enough to change one of them.
+ */
+
+:where(.creno-calendar) {
+    --creno-radius: 18px;
+    --creno-button-radius: 12px;
+    --creno-board: #e9e5f5;
+    --creno-surface: #ffffff;
+    --creno-subtle: #f4f1fb;
+    --creno-text: #29233d;
+    --creno-muted: #5f5878;
+    --creno-border: #e3ddf2;
+    --creno-accent: #6547b5;
+    --creno-accent-contrast: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(:root:not([data-theme='light'])) :where(.creno-calendar) {
+        --creno-board: #16131f;
+        --creno-surface: #262134;
+        --creno-subtle: #1e1a2a;
+        --creno-text: #efebfa;
+        --creno-muted: #b3abc9;
+        --creno-border: #3a3350;
+        --creno-accent: #c3b0ff;
+        --creno-accent-contrast: #221642;
+        --creno-event-tint: 20%;
+    }
+}
+
+:where(:root[data-theme='dark']) :where(.creno-calendar) {
+    --creno-board: #16131f;
+    --creno-surface: #262134;
+    --creno-subtle: #1e1a2a;
+    --creno-text: #efebfa;
+    --creno-muted: #b3abc9;
+    --creno-border: #3a3350;
+    --creno-accent: #c3b0ff;
+    --creno-accent-contrast: #221642;
+    --creno-event-tint: 20%;
+}
+
+/* ---------- Toolbar ---------- */
+
+.creno-calendar .creno-toolbar .creno-button:not(.creno-button--primary) { border-color: transparent; }
+.creno-calendar .creno-toolbar__views { gap: 4px; }
+.creno-calendar .creno-toolbar .creno-toolbar__views .creno-button { border: 1px solid transparent; border-radius: var(--creno-button-radius); }
+.creno-calendar .creno-toolbar .creno-toolbar__views .creno-button[aria-pressed='true'] { background: var(--creno-accent); box-shadow: none; color: var(--creno-accent-contrast); }
+
+/* ---------- Month: the tiles lie on --creno-board ---------- */
+
+.creno-calendar :is(.creno-month, .creno-scroller, .creno-list) { border: 0; background: var(--creno-board); }
+.creno-calendar .creno-month { padding: 3px; }
+.creno-calendar .creno-week { padding-bottom: 10px; border: 0; }
+.creno-calendar .creno-day { margin: 3px 3px -7px; padding: 4px 5px 0; border-radius: 12px; background: var(--creno-surface); }
+.creno-calendar :is(.creno-day + .creno-day, .creno-head + .creno-head, .creno-allday__day + .creno-allday__day, .creno-time__day + .creno-time__day) { border: 0; }
+.creno-calendar .creno-day--outside { background: color-mix(in srgb, var(--creno-surface) 45%, var(--creno-board)); }
+.creno-calendar :is(.creno-day, .creno-list__day).creno-day--today { box-shadow: inset 0 0 0 2px var(--creno-accent); }
+.creno-calendar .creno-week > :is(.creno-event, .creno-more) { margin-inline: 8px; }
+.creno-calendar .creno-week > .creno-event--continues-before { margin-inline-start: 0; }
+.creno-calendar .creno-week > .creno-event--continues-after { margin-inline-end: 0; }
+
+/* ---------- Week and day ---------- */
+
+.creno-calendar .creno-time__top { border: 0; background: var(--creno-board); }
+.creno-calendar .creno-time__side { background: var(--creno-board); }
+.creno-calendar .creno-time__days { background: none; }
+/* The lines of the hours, on the tiles only */
+.creno-calendar .creno-time__days > .creno-time__day {
+    margin-inline: 3px;
+    background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--creno-hour-height) - 1px), var(--creno-border) 0 var(--creno-hour-height)) var(--creno-surface);
+}
+
+/* ---------- Events ---------- */
+
+.creno-calendar .creno-event { border: 1px solid transparent; border-radius: 8px; line-height: 20px; }
+.creno-calendar .creno-event--timed { padding: 4px 8px; border-radius: 10px; line-height: 1.35; }
+.creno-calendar .creno-event--short { padding-block: 1px; }
+.creno-calendar .creno-event--continues-before { border-start-start-radius: 0; border-end-start-radius: 0; }
+.creno-calendar .creno-event--continues-after { border-start-end-radius: 0; border-end-end-radius: 0; }
+
+/* ---------- List ---------- */
+
+.creno-calendar .creno-list { padding: 6px; }
+.creno-calendar .creno-list__day { border-radius: 14px; background: var(--creno-surface); }
+.creno-calendar .creno-list__day + .creno-list__day { margin-top: 6px; border: 0; }
+.creno-calendar .creno-list .creno-event { padding: 8px 12px; line-height: 22px; }
+
+/* ---------- Small calendar ---------- */
+
+@container creno (max-width: 640px) {
+    .creno-calendar .creno-toolbar :is(.creno-toolbar__nav .creno-button:not(.creno-button--icon), .creno-toolbar__views .creno-button) { padding-inline: 9px; }
+    .creno-calendar .creno-month { padding: 2px; }
+    .creno-calendar .creno-day { margin: 2px 2px -8px; padding-inline: 0; border-radius: 9px; }
+    .creno-calendar .creno-week > .creno-event { margin-inline: 5px; border: 0; }
+    .creno-calendar .creno-week > .creno-event--continues-before { margin-inline-start: 0; }
+    .creno-calendar .creno-week > .creno-event--continues-after { margin-inline-end: 0; }
+    .creno-calendar .creno-week > .creno-more { margin: 0; }
+}

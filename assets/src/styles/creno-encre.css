@@ -1,0 +1,91 @@
+/*
+ * Creno: Encre theme. Black and white, the color of an event is only a thin line.
+ * In addition to creno.css, in any order: import '@imamx95/creno-calendar/styles/creno-encre.css';
+ *
+ * Dark mode: the one of creno.css, automatic (prefers-color-scheme) or forced with data-theme on <html>.
+ * The variables are set on the calendar with zero specificity:
+ * .creno-calendar { --creno-radius: 0; } is enough to change one of them.
+ */
+
+:where(.creno-calendar) {
+    --creno-radius: 0px;
+    --creno-button-radius: 6px;
+    --creno-surface: #ffffff;
+    --creno-subtle: #f5f5f5;
+    --creno-text: #111111;
+    --creno-muted: #5e5e5e;
+    --creno-border: #e6e6e6;
+    --creno-accent: #111111;
+    --creno-accent-contrast: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(:root:not([data-theme='light'])) :where(.creno-calendar) {
+        --creno-surface: #111111;
+        --creno-subtle: #1d1d1d;
+        --creno-text: #f4f4f4;
+        --creno-muted: #a8a8a8;
+        --creno-border: #2e2e2e;
+        --creno-accent: #f4f4f4;
+        --creno-accent-contrast: #111111;
+    }
+}
+
+:where(:root[data-theme='dark']) :where(.creno-calendar) {
+    --creno-surface: #111111;
+    --creno-subtle: #1d1d1d;
+    --creno-text: #f4f4f4;
+    --creno-muted: #a8a8a8;
+    --creno-border: #2e2e2e;
+    --creno-accent: #f4f4f4;
+    --creno-accent-contrast: #111111;
+}
+
+/* ---------- Toolbar ---------- */
+
+.creno-calendar .creno-title { font-size: 28px; font-weight: 300; letter-spacing: -0.01em; }
+.creno-calendar .creno-button { border-color: transparent; }
+.creno-calendar .creno-toolbar :is(.creno-toolbar__nav, .creno-toolbar__views, .creno-filter) .creno-button { border-radius: var(--creno-button-radius); background: none; color: inherit; font-weight: 400; }
+.creno-calendar .creno-toolbar :is(.creno-toolbar__nav, .creno-toolbar__views, .creno-filter) .creno-button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.creno-calendar .creno-toolbar__views { gap: 2px; }
+.creno-calendar .creno-toolbar .creno-toolbar__views .creno-button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: none; font-weight: 600; }
+.creno-calendar :is(.creno-message, .creno-dialog) .creno-button { border-color: var(--creno-border); }
+
+/* ---------- Days: a line at the top, no frame ---------- */
+
+.creno-calendar :is(.creno-month, .creno-list, .creno-scroller) { border-width: 2px 0 0; border-color: var(--creno-text); }
+.creno-calendar .creno-day--outside { background: none; }
+.creno-calendar .creno-day__number { border-radius: 6px; font-weight: 400; }
+.creno-calendar .creno-day--today .creno-day__number { font-weight: 600; }
+.creno-calendar .creno-time__day.creno-day--today { background: color-mix(in srgb, var(--creno-text) 3%, transparent); }
+
+/* ---------- Events ---------- */
+
+.creno-calendar .creno-event {
+    border: 1px solid color-mix(in srgb, var(--creno-text) 24%, var(--creno-surface));
+    border-inline-start: 3px solid var(--creno-event-color);
+    border-radius: 3px;
+    background: var(--creno-surface);
+    line-height: 20px;
+}
+.creno-calendar .creno-event:is(a, [role='button']):hover { background: var(--creno-subtle); }
+.creno-calendar .creno-event__title { font-weight: 500; }
+.creno-calendar .creno-event :is(.creno-event__time, .creno-event__description) { color: var(--creno-muted); }
+.creno-calendar .creno-event--timed { padding: 4px 7px; line-height: 1.35; }
+.creno-calendar .creno-event--short { padding-block: 1px; }
+.creno-calendar .creno-event--continues-before { border-inline-start-width: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+.creno-calendar .creno-event--continues-after { border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+.creno-calendar .creno-week > .creno-event--single:not(.creno-event--preview) { border-block-color: transparent; border-inline-end-color: transparent; }
+.creno-calendar .creno-week > .creno-event--single:not(:hover, .creno-event--preview) { background: none; }
+
+/* ---------- List ---------- */
+
+.creno-calendar .creno-list .creno-event { padding: 8px 12px; border-block-width: 0; border-inline-end-width: 0; border-radius: 0; line-height: 22px; }
+
+/* ---------- Small calendar ---------- */
+
+@container creno (max-width: 640px) {
+    .creno-calendar .creno-title { font-size: 22px; }
+    .creno-calendar .creno-week > .creno-event,
+    .creno-calendar .creno-week > .creno-event--single:not(:hover, .creno-event--preview) { border: 0; background: var(--creno-event-color); }
+}

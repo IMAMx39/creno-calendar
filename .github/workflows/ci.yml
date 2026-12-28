@@ -27,7 +27,7 @@ jobs:
                       symfony: '7.4.*'
                       dependencies: 'lowest'
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: ${{ matrix.php }}
@@ -46,7 +46,7 @@ jobs:
         name: Style de code (PHP-CS-Fixer)
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - uses: shivammathur/setup-php@v2
               with:
                   # Version minimale du projet : l'outil n'y propose rien qu'elle ne supporte pas
@@ -61,8 +61,8 @@ jobs:
             run:
                 working-directory: assets
         steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: 22
             - run: npm install
@@ -72,7 +72,7 @@ jobs:
         name: Bout en bout (Playwright)
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: '8.4'
@@ -81,7 +81,7 @@ jobs:
               env:
                   SYMFONY_REQUIRE: '8.*'
               run: composer update --no-interaction --prefer-dist
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@v7
               with:
                   node-version: 22
             - name: Installer les dépendances JS et Chromium
@@ -92,7 +92,7 @@ jobs:
             - name: Lancer les tests
               working-directory: assets
               run: npm run test:e2e
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@v7
               if: failure()
               with:
                   name: playwright-report

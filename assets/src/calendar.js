@@ -659,7 +659,12 @@ export class Calendar {
         const { event, row, column, span, isStart, isEnd } = segment;
 
         return this.#event(segment, isEnd && event.allDay, {
-            class: classes('creno-event', { 'creno-event--continues-before': !isStart, 'creno-event--continues-after': !isEnd }),
+            class: classes('creno-event', {
+                // For the themes: an event with a time, on one day
+                'creno-event--single': !event.allDay && isStart && isEnd && span === 1,
+                'creno-event--continues-before': !isStart,
+                'creno-event--continues-after': !isEnd,
+            }),
             style: { 'grid-column': `${column + 1} / span ${span}`, 'grid-row': row + firstLine },
         }, [
             ...(event.allDay || !isStart ? [] : [h('span', { class: 'creno-event__time', text: this.formats.time.format(event.start) }), ' ']),
