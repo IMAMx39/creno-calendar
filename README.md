@@ -153,7 +153,7 @@ skill, run the same command again.
 - **One column per room or person**, free. Moving an event to another column changes its room.
 - **Recurring events** with the rules of iCalendar. A move asks: this event only, or the whole series?
 - **Dates you can trust.** The time zone of the browser never changes an event. Clock changes and all-day events are tested.
-- **Keyboard and touch included**, light and dark themes, Bootstrap 5.3 and Tailwind CSS 4 themes, 7 languages.
+- **Keyboard and touch included**, four themes, light and dark modes, Bootstrap 5.3 and Tailwind CSS 4 themes, 7 languages.
 
 | | Creno | FullCalendar with [`tattali/calendar-bundle`](https://github.com/tattali/CalendarBundle) | [`jean-sebastien-christophe/ux-calendar-bundle`](https://github.com/JsD3v/ux-calendar-bundle) | [`survos/ux-calendar-bundle`](https://github.com/survos/ux-calendar-bundle) |
 |---|---|---|---|---|
@@ -876,6 +876,42 @@ These values also apply to the dark mode. For another color there, change the va
 | `--creno-event-tint` | Strength of the color in the background of the events |
 | `--creno-height`, `--creno-hour-height` | Height of the week and day views, and of one hour |
 | `--creno-font` | Font, if it is not the one of the page |
+
+### Themes
+
+Without a theme, the calendar keeps its default look. Four others are included, each with its light and dark modes:
+
+| Theme | File | Look |
+|---|---|---|
+| Trame | `creno-trame.css` | Dense and plain, for business tools |
+| Brise | `creno-brise.css` | Light, almost without lines, for calendars with few events |
+| Encre | `creno-encre.css` | Black and white, the color of an event is only a thin line |
+| Mosaïque | `creno-mosaique.css` | Each day is a tile, for teams and tablets |
+
+| <img src="docs/images/theme-trame.png" alt="Month in the Trame theme" width="400"> | <img src="docs/images/theme-brise.png" alt="Month in the Brise theme" width="400"> |
+|---|---|
+| <img src="docs/images/theme-encre.png" alt="Month in the Encre theme" width="400"> | <img src="docs/images/theme-mosaique.png" alt="Month in the Mosaïque theme" width="400"> |
+
+Declare the one you want, in addition to `creno.css`:
+
+```php
+// importmap.php
+return [
+    // …
+    '@imamx95/creno-calendar/styles/creno-encre.css' => [
+        'path' => '@imamx95/creno-calendar/styles/creno-encre.css',
+        'type' => 'css',
+    ],
+];
+```
+
+```js
+// assets/app.js
+import '@imamx95/creno-calendar/styles/creno-encre.css';
+```
+
+Use only one theme in a page, and not with the Bootstrap or Tailwind one below. To adjust it, change the variables on
+`.creno-calendar` and not on `:root`. Mosaïque has one more: `--creno-board`, the color between the tiles.
 
 ### Bootstrap and Tailwind themes
 
