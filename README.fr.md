@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **État : 0.2.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
+> **État : 0.3.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
 > [CHANGELOG](CHANGELOG.md) (en anglais).
 
 ## Sommaire

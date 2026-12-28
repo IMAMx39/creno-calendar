@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **Status: 0.2.** Creno is tested, but young: the API can still change before 1.0. Changes are listed in the
+> **Status: 0.3.** Creno is tested, but young: the API can still change before 1.0. Changes are listed in the
 > [CHANGELOG](CHANGELOG.md).
 
 ## Contents
