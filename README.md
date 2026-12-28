@@ -678,7 +678,7 @@ recurring event keeps its rule, and there is no period to give:
 
 ```php
 #[Route('/calendar/{calendarToken:user}.ics', name: 'calendar_file', methods: ['GET'])]
-public function file(User $user, BookingRepository $bookings): Response
+public function export(User $user, BookingRepository $bookings): Response
 {
     // findFor() is a query of your repository: the events of this user, for example since last year
     $events = array_map(
