@@ -4,6 +4,8 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 
 ## Unreleased
 
+After the update, run `php bin/console cache:clear`: with an old cache, the calendar can stay empty in development.
+
 ### Added
 
 - Real time, with an optional Mercure hub: `creno_calendar(refresh_url: mercure('planning'))` loads the events again when the
