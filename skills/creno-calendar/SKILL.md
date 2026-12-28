@@ -104,7 +104,7 @@ has the complete code.
 | Holidays and whole days | "All-day events" |
 | Users in another time zone than the server | "Time zones" |
 | Hours, first day, weekends | "Configuration" |
-| Another look, other colors | "Customizing the look", its themes come after version 0.3 |
+| Another look, other colors | "Customizing the look", its themes from version 0.4 |
 
 If two events must not overlap, read [references/conflicts.md](references/conflicts.md) first: Creno never looks for conflicts,
 and the repeated events make the obvious query wrong.
