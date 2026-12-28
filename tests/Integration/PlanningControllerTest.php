@@ -68,6 +68,13 @@ final class PlanningControllerTest extends TestCase
         self::assertStringContainsString("\r\nX-WR-CALNAME:Planning\r\n", $content);
     }
 
+    public function testImport(): void
+    {
+        $data = self::json($this->request('GET', '/planning/import', self::SLOT));
+
+        self::assertSame([['id' => 'a', 'title' => 'Concert', 'start' => '2026-12-24T09:00:00', 'end' => '2026-12-24T10:00:00', 'allDay' => false]], $data['events']);
+    }
+
     public function testEventsAreSentInTheTimezoneOfTheCalendar(): void
     {
         $response = $this->request('GET', '/planning/events', self::SLOT);

@@ -7,6 +7,7 @@ namespace Imamx95\Creno\Tests\Integration\Fixtures\Controller;
 use Imamx95\Creno\Calendar\CalendarRange;
 use Imamx95\Creno\Calendar\Event;
 use Imamx95\Creno\Calendar\EventChange;
+use Imamx95\Creno\Calendar\IcalReader;
 use Imamx95\Creno\Controller\CalendarTrait;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,6 +37,11 @@ final class PlanningController
     public function export(): Response
     {
         return $this->calendarFile([Event::create(1, 'Réunion', new \DateTimeImmutable('2026-12-24 08:00'), new \DateTimeImmutable('2026-12-24 09:00'))->url('/planning/1')], 'été 50%/a.ics', 'Planning');
+    }
+
+    public function import(CalendarRange $range, IcalReader $reader): Response
+    {
+        return $this->calendarEvents($reader->read("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261224T080000Z\r\nDTEND:20261224T090000Z\r\nSUMMARY:Concert\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", $range));
     }
 
     public function range(CalendarRange $range): Response

@@ -87,6 +87,7 @@ final class TestKernel extends Kernel
         $routes->add('events', '/planning/events')->controller([PlanningController::class, 'events'])->methods(['GET']);
         $routes->add('series', '/planning/series')->controller([PlanningController::class, 'series'])->methods(['GET']);
         $routes->add('export', '/planning/export')->controller([PlanningController::class, 'export'])->methods(['GET']);
+        $routes->add('import', '/planning/import')->controller([PlanningController::class, 'import'])->methods(['GET']);
         $routes->add('range', '/planning/range')->controller([PlanningController::class, 'range'])->methods(['GET']);
         $routes->add('new', '/planning/new')->controller([PlanningController::class, 'create'])->methods(['GET']);
         $routes->add('optional_move', '/planning/optional-move')->controller([PlanningController::class, 'optionalMove'])->methods(['POST']);

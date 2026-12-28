@@ -6,6 +6,7 @@ namespace Imamx95\Creno\Tests\Unit\Calendar;
 
 use Imamx95\Creno\Calendar\Event;
 use Imamx95\Creno\Calendar\EventSerializer;
+use Imamx95\Creno\Calendar\IcalReader;
 use Imamx95\Creno\Calendar\IcalWriter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -197,4 +198,30 @@ final class IcalWriterTest extends TestCase
         self::assertStringContainsString("X-WR-CALNAME:Rooms\\, 2026\r\n", self::write([], name: 'Rooms, 2026'));
     }
 
+    /** What is exported and read again is shown at the same place. */
+    #[DataProvider('provideRoundTrips')]
+    public function testRoundTrip(string $timezone, Event $event): void
+    {
+        $serializer = new EventSerializer($timezone);
+        $range = $serializer->createRange('2026-03-01', '2026-11-30');
+        $places = static fn (array $events): array => array_map(static fn (array $data): array => [$data['start'], $data['end'], $data['allDay']], array_merge(...array_map(static fn (Event $event): array => $serializer->serializeAll($event, $range), $events)));
+
+        $expected = $places([$event]);
+        self::assertNotSame([], $expected);
+        self::assertSame($expected, $places((new IcalReader($serializer))->read(self::write([$event], $timezone), $range)));
+    }
+
+    /**
+     * @return iterable<string, array{string, Event}>
+     */
+    public static function provideRoundTrips(): iterable
+    {
+        $utc = new \DateTimeZone('UTC');
+        $meeting = Event::create(1, 'Team', new \DateTimeImmutable('2026-01-05 08:00', $utc), new \DateTimeImmutable('2026-01-05 09:00', $utc));
+        foreach (['Europe/Paris', 'America/New_York', 'Asia/Tokyo', 'UTC', 'Asia/Gaza'] as $timezone) {
+            yield 'series, '.$timezone => [$timezone, $meeting->repeat('FREQ=WEEKLY;INTERVAL=2;UNTIL=20261001', ['2026-03-30', '2026-03-16'])];
+            yield 'whole days, '.$timezone => [$timezone, Event::allDay(1, 'Market', new \DateTimeImmutable('2026-03-27'), new \DateTimeImmutable('2026-03-30'))->repeat('FREQ=MONTHLY')];
+            yield 'one event, '.$timezone => [$timezone, Event::create(1, 'Night', new \DateTimeImmutable('2026-03-28 23:30', $utc), new \DateTimeImmutable('2026-03-29 03:30', $utc))];
+        }
+    }
 }
