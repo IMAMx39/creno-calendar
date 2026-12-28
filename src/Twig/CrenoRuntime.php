@@ -30,6 +30,8 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         'month' => ['creno.month', 'Month'],
         'week' => ['creno.week', 'Week'],
         'day' => ['creno.day', 'Day'],
+        'list' => ['creno.list', 'List'],
+        'noEvents' => ['creno.no_events', 'No events'],
         'allDay' => ['creno.all_day', 'All day'],
         // An application can translate them again: "Rooms", "Team"…
         'resources' => ['creno.resources', 'Resources'],

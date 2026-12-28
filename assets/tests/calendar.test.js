@@ -325,3 +325,92 @@ it('stops and empties the element', () => {
     expect(root.childNodes).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
 });
+
+describe('list', () => {
+    const list = (options, events) => create({ views: ['month', 'week', 'day', 'list'], view: 'list', ...options }, events);
+    const lines = () => all('.creno-list__day').map((day) => [
+        day.querySelector('.creno-day__number').textContent,
+        ...[...day.querySelectorAll('.creno-event')].map((element) => [...element.querySelectorAll('.creno-event__time, .creno-event__title, .creno-event__description')].map(({ textContent }) => textContent.replace(/\s/g, ' ')).join(' | ')),
+    ]);
+
+    it('is not offered by default', () => {
+        create();
+
+        expect(texts('.creno-toolbar button')).not.toContain('List');
+    });
+
+    it('shows only the days of the month that have events', () => {
+        list({ resources: [{ id: '1', title: 'Atlas' }] }, [
+            at('late', '14:00', '15:00', { resource: '1', description: 'Bring the plans' }),
+            at('early', '09:00', '10:00'),
+            event('holidays', '2026-12-24', '2026-12-26'),
+            event('november', '2026-11-30', '2026-12-01'),
+            event('january', '2027-01-01', '2027-01-02'),
+        ]);
+
+        expect(title()).toBe('December 2026');
+        expect(range()).toEqual(['2026-12-01', '2027-01-01']);
+        expect(lines()).toEqual([
+            ['24', 'All day | Event holidays', '9:00 – 10:00 AM | Event early', '2:00 – 3:00 PM | Event late | Atlas | Bring the plans'],
+            ['25', 'All day | Event holidays'],
+        ]);
+        expect(texts('.creno-list__day.creno-day--today .creno-day__number')).toEqual(['24']);
+    });
+
+    it('cuts an event of several days', () => {
+        list({}, [event('trip', '2026-12-21T22:00:00', '2026-12-23T06:00:00')]);
+
+        expect(lines()).toEqual([['21', '10:00 PM – | Event trip'], ['22', 'All day | Event trip'], ['23', '– 6:00 AM | Event trip']]);
+    });
+
+    it('goes from month to month, without the hidden weekends', () => {
+        list({ weekends: false }, [event('sunday', '2027-01-31', '2027-02-01'), event('friday', '2027-01-29', '2027-01-30')]);
+        click('Next');
+
+        expect(title()).toBe('January 2027');
+        expect(range()).toEqual(['2027-01-01', '2027-01-30']);
+        expect(lines()).toEqual([['29', 'All day | Event friday']]);
+    });
+
+    it('says that there is nothing, but only once the events are loaded', () => {
+        const onNavigate = vi.fn();
+        calendar?.destroy();
+        root = document.createElement('div');
+        document.body.replaceChildren(root);
+        calendar = new Calendar(root, { views: ['list'], locale: 'en', onNavigate });
+        expect(all('.creno-list__empty')).toHaveLength(0);
+        calendar.setEvents([]);
+        expect(texts('.creno-list__empty')).toEqual(['No events']);
+        click('Next');
+        expect(all('.creno-list__empty')).toHaveLength(0);
+        calendar.setEvents([]);
+
+        expect(texts('.creno-list__empty')).toEqual(['No events']);
+    });
+
+    it('opens a day and an event, but does not move it', () => {
+        const onChange = vi.fn();
+        const onEventClick = vi.fn();
+        list({ onChange, onEventClick }, [at('1', '09:00', '10:00', { moveUrl: '/move' })]);
+        const element = root.querySelector('.creno-event');
+        expect(element.matches('.creno-event--movable')).toBe(false);
+        element.focus();
+        const press = new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true });
+        element.dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(false);
+        element.click();
+        expect(onEventClick).toHaveBeenCalledOnce();
+        root.querySelector('.creno-list__day button').click();
+
+        expect(title()).toMatch(/December 24, 2026/);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('proposes the next hour with the "New" button', () => {
+        const onSelect = vi.fn();
+        list({ onSelect });
+        click('New');
+
+        expect(onSelect.mock.calls[0][0]).toMatchObject({ start: '2026-12-24T11:00:00', end: '2026-12-24T12:00:00' });
+    });
+});

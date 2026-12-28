@@ -45,7 +45,7 @@ final class CrenoBundle extends AbstractBundle
             ->performNoDeepMerging()
             ->requiresAtLeastOneElement()
             ->enumPrototype()->values(CalendarOptions::VIEWS)->end()
-            ->defaultValue(CalendarOptions::VIEWS)
+            ->defaultValue(CalendarOptions::DEFAULT_VIEWS)
             ->validate()
                 ->always(CalendarOptions::checkViews(...))
             ->end();

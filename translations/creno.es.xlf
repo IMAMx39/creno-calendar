@@ -30,6 +30,14 @@
                 <source>creno.day</source>
                 <target>Día</target>
             </trans-unit>
+            <trans-unit id="creno.list">
+                <source>creno.list</source>
+                <target>Lista</target>
+            </trans-unit>
+            <trans-unit id="creno.no_events">
+                <source>creno.no_events</source>
+                <target>Sin eventos</target>
+            </trans-unit>
             <trans-unit id="creno.all_day">
                 <source>creno.all_day</source>
                 <target>Todo el día</target>

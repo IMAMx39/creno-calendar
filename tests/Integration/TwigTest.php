@@ -103,6 +103,8 @@ final class TwigTest extends TestCase
                 'month' => 'Month',
                 'week' => 'Week',
                 'day' => 'Day',
+                'list' => 'List',
+                'noEvents' => 'No events',
                 'allDay' => 'All day',
                 'resources' => 'Resources',
                 'allResources' => 'All',
@@ -283,11 +285,12 @@ final class TwigTest extends TestCase
         yield 'script' => ["'javascript:alert(1)'", 'Invalid "events" option. The URL "javascript:alert(1)" must be relative, http or https.'];
         yield 'script in create_url' => ["'/e', create_url: \"java\\nscript:alert(1)\"", 'Invalid "create_url" option.'];
         yield 'script in refresh_url' => ["'/e', refresh_url: 'javascript:alert(1)'", 'Invalid "refresh_url" option.'];
+        yield 'list not offered' => ["'/e', view: 'list'", 'The "view" option is "list", but "views" only contains "month", "week", "day".'];
         yield 'unknown option' => ["'/e', colour: 'red'", 'Unknown argument "colour"'];
         yield 'time zone' => ["'/e', timezone: 'UTC'", 'Unknown argument "timezone"'];
-        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day".'];
+        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day", "list".'];
         yield 'view not offered' => ["'/e', views: ['week']", 'The "view" option is "month", but "views" only contains "week".'];
-        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day".'];
+        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day", "list".'];
         yield 'unknown view in the list' => ["'/e', views: ['month', 3]", 'Unknown view 3 in the "views" option.'];
         yield 'view listed twice' => ["'/e', views: ['month', 'month']", 'only be listed once'];
         yield 'frame with a space' => ["'/e', frame: 'my frame'", 'The "frame" option must be the id of a Turbo Frame, "my frame" given.'];
