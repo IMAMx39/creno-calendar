@@ -55,6 +55,19 @@ final class PlanningControllerTest extends TestCase
         return json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
     }
 
+    public function testExport(): void
+    {
+        $response = $this->request('GET', 'https://example.com/planning/export');
+        $content = (string) $response->getContent();
+
+        self::assertSame(200, $response->getStatusCode(), $content);
+        self::assertSame('text/calendar; charset=utf-8', $response->headers->get('Content-Type'));
+        self::assertSame('attachment; filename="--t-- 50--a.ics"; filename*=utf-8\'\'%C3%A9t%C3%A9%2050%25-a.ics', $response->headers->get('Content-Disposition'));
+        self::assertStringContainsString("\r\nUID:1@example.com\r\n", $content);
+        self::assertStringContainsString("\r\nURL:https://example.com/planning/1\r\n", $content);
+        self::assertStringContainsString("\r\nX-WR-CALNAME:Planning\r\n", $content);
+    }
+
     public function testEventsAreSentInTheTimezoneOfTheCalendar(): void
     {
         $response = $this->request('GET', '/planning/events', self::SLOT);

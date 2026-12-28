@@ -33,6 +33,11 @@ final class PlanningController
         ], $range);
     }
 
+    public function export(): Response
+    {
+        return $this->calendarFile([Event::create(1, 'Réunion', new \DateTimeImmutable('2026-12-24 08:00'), new \DateTimeImmutable('2026-12-24 09:00'))->url('/planning/1')], 'été 50%/a.ics', 'Planning');
+    }
+
     public function range(CalendarRange $range): Response
     {
         return self::dump($range);
