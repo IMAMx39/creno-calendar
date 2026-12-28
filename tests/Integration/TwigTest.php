@@ -83,6 +83,7 @@ final class TwigTest extends TestCase
         self::assertSame([
             'eventsUrl' => '/planning/events',
             'createUrl' => null,
+            'refreshUrl' => null,
             'frame' => null,
             'views' => ['month', 'week', 'day'],
             'view' => 'month',
@@ -163,11 +164,11 @@ final class TwigTest extends TestCase
 
         self::assertSame(
             ['views' => ['week', 'day'], 'view' => 'day', 'firstDay' => 7, 'weekends' => false, 'scrollTime' => '07:30', 'snap' => 30, 'defaultDuration' => 45],
-            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e') }}")), 3, 7),
+            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e') }}")), 4, 7),
         );
         self::assertSame(
             ['views' => ['month', 'week'], 'view' => 'week', 'firstDay' => 1, 'weekends' => true, 'scrollTime' => '09:00', 'snap' => 5, 'defaultDuration' => 90],
-            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e', views: ['month', 'week'], view: 'week', first_day: 1, weekends: true, scroll_time: '09:00', snap: 5, default_duration: 90) }}")), 3, 7),
+            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e', views: ['month', 'week'], view: 'week', first_day: 1, weekends: true, scroll_time: '09:00', snap: 5, default_duration: 90) }}")), 4, 7),
         );
     }
 
@@ -254,6 +255,15 @@ final class TwigTest extends TestCase
         self::assertSame('Today', $options['labels']['today']);
     }
 
+    public function testRefreshUrl(): void
+    {
+        // What mercure('planning') returns
+        $url = 'https://example.com/.well-known/mercure?topic=planning';
+        $html = self::render($this->boot(), "{{ creno_calendar(events: '/e', refresh_url: url) }}", ['url' => $url]);
+
+        self::assertSame($url, self::options($html)['refreshUrl']);
+    }
+
     #[DataProvider('provideInvalidCalls')]
     public function testInvalidOptionsAreExplained(string $arguments, string $message): void
     {
@@ -272,6 +282,7 @@ final class TwigTest extends TestCase
         yield 'empty events' => ["''", 'Invalid "events" option. The URL "" is empty'];
         yield 'script' => ["'javascript:alert(1)'", 'Invalid "events" option. The URL "javascript:alert(1)" must be relative, http or https.'];
         yield 'script in create_url' => ["'/e', create_url: \"java\\nscript:alert(1)\"", 'Invalid "create_url" option.'];
+        yield 'script in refresh_url' => ["'/e', refresh_url: 'javascript:alert(1)'", 'Invalid "refresh_url" option.'];
         yield 'unknown option' => ["'/e', colour: 'red'", 'Unknown argument "colour"'];
         yield 'time zone' => ["'/e', timezone: 'UTC'", 'Unknown argument "timezone"'];
         yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day".'];

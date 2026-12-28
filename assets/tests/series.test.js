@@ -203,3 +203,13 @@ it.each(['week', 'month'])('shows that an event is repeated in the %s', (view) =
     expect(event().querySelector('.creno-icon')).toBeNull();
     expect(event().title).not.toContain('Repeats');
 });
+
+it('keeps the question when the events are loaded again', async () => {
+    create();
+    move('ArrowDown');
+    calendar.setEvents([MEETING]);
+    expect(dialog().open).toBe(true);
+    await choose('This event only');
+
+    expect(changes.map(({ period }) => period)).toEqual([expect.objectContaining({ start: '2026-12-21T09:15:00', occurrence: '2026-12-21' })]);
+});

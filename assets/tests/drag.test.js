@@ -428,7 +428,7 @@ describe('finger', () => {
             Object.defineProperties(event, { isPrimary: { value: false }, pointerType: { value: 'touch' } });
             meeting().dispatchEvent(event);
         }],
-        ['the events are loaded again', () => calendar.setEvents([MEETING])],
+        ['the event is drawn again', () => meeting().replaceWith(meeting().cloneNode(true))],
     ])('only scrolls when %s too early', (_, action) => {
         pointer('pointerdown', 24, { target: meeting(), ...touch });
         vi.advanceTimersByTime(300);
@@ -479,5 +479,88 @@ describe('finger', () => {
         other.click();
         expect(click).toHaveBeenCalledOnce();
         expect(changes).toEqual([]);
+    });
+});
+
+describe('changes of the other users', () => {
+    const OTHER = { ...MEETING, id: 'b', title: 'Other' };
+    const titles = () => all('.creno-event:not(.creno-event--preview) .creno-event__title').map(({ textContent }) => textContent);
+    const settle = () => new Promise((resolve) => { setTimeout(resolve); });
+
+    it('wait for the release of the pointer, so that the click reaches its event', async () => {
+        const element = meeting();
+        pointer('pointerdown', 24, { target: element });
+        calendar.setEvents([OTHER]);
+        expect(element.isConnected).toBe(true);
+        pointer('pointerup', 24, { pointerId: 2 });
+        await settle();
+        expect(titles()).toEqual(['Meeting']);
+        pointer('pointerup', 24);
+        expect(element.isConnected).toBe(true); // the click comes now
+        await settle();
+
+        expect(titles()).toEqual(['Other']);
+    });
+
+    it.each(['pointercancel', 'blur'])('are shown after: %s', async (type) => {
+        pointer('pointerdown', 24, { target: meeting(), pointerType: 'touch' });
+        calendar.setEvents([OTHER]);
+        if (type === 'blur') {
+            window.dispatchEvent(new Event('blur'));
+        } else {
+            pointer(type, 24);
+        }
+        await settle();
+
+        expect(titles()).toEqual(['Other']);
+    });
+
+    it('do not prevent a long press', () => {
+        vi.useFakeTimers();
+        pointer('pointerdown', 24, { target: meeting(), pointerType: 'touch' });
+        calendar.setEvents([MEETING, OTHER]);
+        vi.advanceTimersByTime(500);
+        expect(all('.creno-event--preview')).toHaveLength(1);
+        expect(all('.creno-event--dragged')).toHaveLength(1);
+        pointer('pointerup', 24);
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+
+        expect(titles()).toEqual(['Meeting', 'Other']);
+    });
+
+    it('do not interrupt a move with the keyboard', () => {
+        meeting().focus();
+        const press = (type, key) => document.activeElement.dispatchEvent(new KeyboardEvent(type, { key, altKey: true, bubbles: true, cancelable: true }));
+        press('keydown', 'ArrowLeft');
+        calendar.setEvents([MEETING, OTHER]);
+        expect(titles()).toEqual(['Meeting']);
+        press('keydown', 'ArrowLeft');
+        press('keyup', 'Alt');
+
+        expect(changes.map(({ period }) => period.start)).toEqual(['2026-12-22T09:00:00']);
+        expect(titles()).toContain('Other');
+    });
+
+    it('do not move back an event that is being saved', async () => {
+        drag(22);
+        pointer('pointerup', 22);
+        calendar.setEvents([MEETING]);
+        expect(dayOf(meeting())).toBe(22);
+        await answer('reject');
+
+        expect(dayOf(meeting())).toBe(24);
+    });
+
+    it('can remove the event during its move: the application answers', async () => {
+        drag(22);
+        calendar.setEvents([OTHER]);
+        pointer('pointermove', 23);
+        expect(all('.creno-event--preview').map(dayOf)).toEqual([23]);
+        pointer('pointerup', 23);
+        expect(changes).toHaveLength(1);
+        await answer('reject');
+
+        expect(titles()).toEqual(['Other']);
     });
 });

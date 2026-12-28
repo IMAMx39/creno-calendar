@@ -53,6 +53,7 @@ public function move(Booking $booking, EventChange $change): Response
 - [Creating and opening events](#creating-and-opening-events)
 - [Rooms, people, vehicles](#rooms-people-vehicles)
 - [Recurring events](#recurring-events)
+- [Real time](#real-time)
 - [All-day events](#all-day-events)
 - [Time zones](#time-zones)
 - [Security](#security)
@@ -166,7 +167,7 @@ skill, run the same command again.
 | Recurring events | Yes, with `rlanvin/php-rrule` | Yes, with FullCalendar | Not documented | Not documented |
 | List view | No | **Yes**, with FullCalendar | Not documented | Not documented |
 | iCal feeds | No | Yes, with a FullCalendar plugin | **Yes**, in both directions | **Yes** |
-| Real-time refresh | No | Not documented | **Yes**, with Mercure | Not documented |
+| Real-time refresh | **Yes**, with Mercure | Not documented | **Yes**, with Mercure | Not documented |
 | Symfony and PHP | 7.4 LTS or 8.2+, PHP 8.2+ | 7 with PHP 8.2+, 8 with PHP 8.4+ | 8, PHP 8.4+ | 8.1+, PHP 8.5+ |
 
 <sub>Checked in December 2026 in the README and documentation of each project, on Packagist and on fullcalendar.io.
@@ -626,6 +627,48 @@ $this->entityManager->flush();
 - The page of the event receives the day that was clicked: `/bookings/42?occurrence=2026-12-28`.
 - Creno only calculates the occurrences that it shows. A check such as “this room is already taken” must look for the
   occurrences of the series itself, with the same package.
+
+## Real time
+
+When several people use the same calendar, each one can see the changes of the others without reloading the page. This is
+optional, and needs a [Mercure](https://symfony.com/doc/current/mercure.html) hub:
+
+```bash
+composer require symfony/mercure-bundle
+```
+
+Give the address of the hub to the calendar. `planning` is a name of your choice:
+
+```twig
+{{ creno_calendar(events: path('planning_events'), refresh_url: mercure('planning')) }}
+```
+
+Then send a signal each time your application saves a change: after a move, but also in your forms and commands.
+
+```php
+use Symfony\Component\Mercure\HubInterface;
+use Symfony\Component\Mercure\Update;
+
+#[Route('/bookings/{id}/move', name: 'booking_move', methods: ['POST'])]
+public function move(Booking $booking, EventChange $change, EntityManagerInterface $em, HubInterface $hub): Response
+{
+    // … check and save, as before
+    $em->flush();
+    $hub->publish(new Update('planning', 'refresh'));
+
+    return $this->acceptChange();
+}
+```
+
+- **The signal has no data.** Creno ignores its content and asks your `events` action again: everyone receives only what
+  they may see. Do not give a `type` to the update, the calendar would not hear it.
+- **A move in progress is not interrupted**: the new events appear when it ends. If two people move the same event, your
+  controller receives both changes, one after the other.
+- If the hub refuses anonymous visitors (error 401 in the console), let it know the user:
+  `mercure('planning', {subscribe: 'planning'})` adds the cookie it expects.
+- After a cut of the network, the calendar connects again and loads what it has missed.
+- If the hub has another address than your application, its `cors_origins` setting must contain the address of the
+  application, and not `*`: the browser sends the cookies, for private updates.
 
 ## All-day events
 

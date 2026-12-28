@@ -31,6 +31,7 @@
     "suggest": {
         "imamx95/bip": "To show the error messages of the calendar as toasts",
         "rlanvin/php-rrule": "To repeat events with Event::repeat()",
+        "symfony/mercure-bundle": "To show the changes of the other users in real time",
         "symfony/translation": "To translate the interface labels",
         "symfony/ux-turbo": "To open events in a Turbo Frame and answer a move with a Turbo Stream"
     },

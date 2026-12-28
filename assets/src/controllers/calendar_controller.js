@@ -2,6 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { Calendar } from '../calendar.js';
 import { formatDate } from '../dates.js';
 import { FrameDialog } from '../frame.js';
+import { LiveUpdates } from '../live.js';
 import { loadEvents, saveChange, withPeriod } from '../requests.js';
 
 /**
@@ -72,13 +73,29 @@ export default class extends Controller {
         // Turbo shows the page in cache while it loads the real one, which loads the events
         if (!document.documentElement.hasAttribute('data-turbo-preview')) {
             this.load();
+            this.live = options.refreshUrl ? new LiveUpdates(options.refreshUrl, () => this.refresh()) : null;
         }
     }
 
     stop() {
+        this.live?.close();
+        this.live = null;
         this.request?.abort();
+        this.request = null;
         this.calendar?.destroy();
         this.calendar = null;
+    }
+
+    /**
+     * Someone else has changed something. A request in progress is not aborted: with many changes and a slow server, no
+     * answer would ever be shown.
+     */
+    refresh() {
+        if (this.request) {
+            this.outdated = true;
+        } else {
+            this.load();
+        }
     }
 
     /** Loads the events of the period shown. Only the last request counts. */
@@ -90,6 +107,7 @@ export default class extends Controller {
         }
         const request = new AbortController();
         this.request = request;
+        this.outdated = false;
 
         calendar.setLoading(true);
         calendar.hideError('retry');
@@ -106,6 +124,10 @@ export default class extends Controller {
         }
         if (!request.signal.aborted) {
             calendar.setLoading(false);
+            this.request = null;
+            if (this.outdated) {
+                this.load();
+            }
         }
     }
 
