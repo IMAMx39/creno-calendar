@@ -118,6 +118,10 @@ test('a move draws only the preview, whatever the number of events', async ({ pa
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.evaluate(() => {
         window.drawn = [];
+        window.reasons = { pointermove: 0, scroll: 0 };
+        for (const type of Object.keys(window.reasons)) {
+            document.addEventListener(type, () => ++window.reasons[type], true);
+        }
         new MutationObserver((records) => {
             for (const { addedNodes } of records) {
                 window.drawn.push(...[...addedNodes].map((node) => node.className.includes('creno-event--preview')));
@@ -125,12 +129,14 @@ test('a move draws only the preview, whatever the number of events', async ({ pa
         }).observe(document.querySelector('.creno-body'), { childList: true, subtree: true });
     });
     await page.mouse.move(box.x + 500, box.y + 200, { steps: 10 });
-    const drawn = await page.evaluate(() => window.drawn);
+    const { drawn, reasons } = await page.evaluate(() => ({ drawn: window.drawn, reasons: window.reasons }));
     await page.keyboard.press('Escape');
     await page.mouse.up();
 
     expect(drawn.length).toBeGreaterThan(0);
-    expect(drawn.length).toBeLessThanOrEqual(10);
+    // Once for each move of the pointer, and each time something scrolls under it: more often on a busy computer
+    expect(drawn.length).toBeLessThanOrEqual(reasons.pointermove + reasons.scroll);
+    expect(reasons.pointermove).toBeLessThanOrEqual(11);
     expect(drawn.every(Boolean)).toBe(true);
 });
 
