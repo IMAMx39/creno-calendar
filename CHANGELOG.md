@@ -2,6 +2,17 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## Unreleased
+
+### Added
+
+- Real time, with an optional Mercure hub: `creno_calendar(refresh_url: mercure('planning'))` loads the events again when the
+  application publishes an update. The changes missed during a cut of the network are loaded too.
+
+### Fixed
+
+- Events loaded between the press and the start of a move no longer cancel a long press, or lose a click.
+
 ## 0.2.0 — 2026-12-26
 
 To update: `composer require imamx95/creno-calendar:^0.2`.

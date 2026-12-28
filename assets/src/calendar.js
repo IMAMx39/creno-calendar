@@ -131,6 +131,8 @@ export class Calendar {
     #saving = new Map();
     /** @type {Drag|null} */
     #drag = null;
+    /** Whether new events wait for the release of the pointer. */
+    #waiting = false;
     #gesture;
     #keys;
     /** What screen readers say about the moves. */
@@ -187,6 +189,11 @@ export class Calendar {
             move: (drag, point) => this.#dragTo(drag, point),
             scroll: (point) => this.#scrollNear(point),
             end: (drag, dropped) => this.#endDrag(drag, dropped),
+            release: () => {
+                if (this.#waiting && !this.#gesture.pressed && !this.#destroyed) {
+                    this.#render();
+                }
+            },
         });
         this.#keys = new KeyGesture(this.body, {
             grab: (target) => this.#grabWithKeys(target),
@@ -231,7 +238,11 @@ export class Calendar {
      */
     setEvents(events) {
         this.#events = events.map((event) => ({ ...event, start: parse(event.start), end: parse(event.end) }));
-        this.#render();
+        // Drawn again under the pointer, an event would lose its click, or its long press
+        this.#waiting = this.#gesture.pressed;
+        if (!this.#waiting) {
+            this.#render();
+        }
     }
 
     /**
@@ -367,6 +378,7 @@ export class Calendar {
             // The end of the drag displays the new events
             return;
         }
+        this.#waiting = false;
         this.#rows = [];
         this.#columns = [];
         const { view, formats } = this;

@@ -53,6 +53,7 @@ public function move(Booking $booking, EventChange $change): Response
 - [Créer et ouvrir un événement](#créer-et-ouvrir-un-événement)
 - [Salles, personnes, véhicules](#salles-personnes-véhicules)
 - [Les événements répétés](#les-événements-répétés)
+- [Le temps réel](#le-temps-réel)
 - [Les journées entières](#les-journées-entières)
 - [Les fuseaux horaires](#les-fuseaux-horaires)
 - [La sécurité](#la-sécurité)
@@ -169,7 +170,7 @@ version plus récente du skill, relancez la même commande.
 | Événements répétés | Oui, avec `rlanvin/php-rrule` | Oui, avec FullCalendar | Non documenté | Non documenté |
 | Vue liste | Non | **Oui**, avec FullCalendar | Non documenté | Non documenté |
 | Flux iCal | Non | Oui, avec un plugin de FullCalendar | **Oui**, dans les deux sens | **Oui** |
-| Mise à jour en temps réel | Non | Non documenté | **Oui**, avec Mercure | Non documenté |
+| Mise à jour en temps réel | **Oui**, avec Mercure | Non documenté | **Oui**, avec Mercure | Non documenté |
 | Symfony et PHP | 7.4 LTS ou 8.2+, PHP 8.2+ | 7 avec PHP 8.2+, 8 avec PHP 8.4+ | 8, PHP 8.4+ | 8.1+, PHP 8.5+ |
 
 <sub>Vérifié en décembre 2026 dans le README et la documentation de chaque projet, sur Packagist et sur fullcalendar.io.
@@ -633,6 +634,49 @@ $this->entityManager->flush();
 - La page de l'événement reçoit le jour cliqué : `/bookings/42?occurrence=2026-12-28`.
 - Creno calcule seulement les occurrences qu'il affiche. Une vérification comme « cette salle est déjà prise » doit chercher
   elle-même les occurrences de la série, avec le même paquet.
+
+## Le temps réel
+
+Quand plusieurs personnes utilisent le même calendrier, chacune peut voir les changements des autres sans recharger la page.
+C'est facultatif, et il faut un serveur [Mercure](https://symfony.com/doc/current/mercure.html) :
+
+```bash
+composer require symfony/mercure-bundle
+```
+
+Donnez l'adresse du serveur au calendrier. `planning` est un nom de votre choix :
+
+```twig
+{{ creno_calendar(events: path('planning_events'), refresh_url: mercure('planning')) }}
+```
+
+Envoyez ensuite un signal chaque fois que votre application enregistre un changement : après un déplacement, mais aussi dans
+vos formulaires et vos commandes.
+
+```php
+use Symfony\Component\Mercure\HubInterface;
+use Symfony\Component\Mercure\Update;
+
+#[Route('/bookings/{id}/move', name: 'booking_move', methods: ['POST'])]
+public function move(Booking $booking, EventChange $change, EntityManagerInterface $em, HubInterface $hub): Response
+{
+    // … vérifier et enregistrer, comme avant
+    $em->flush();
+    $hub->publish(new Update('planning', 'refresh'));
+
+    return $this->acceptChange();
+}
+```
+
+- **Le signal ne contient aucune donnée.** Creno ignore son contenu et redemande les événements à votre action `events` :
+  chacun reçoit seulement ce qu'il a le droit de voir. Ne donnez pas de `type` au message, le calendrier ne l'entendrait pas.
+- **Un déplacement en cours n'est pas interrompu** : les nouveaux événements apparaissent à la fin. Si deux personnes
+  déplacent le même événement, votre contrôleur reçoit les deux changements, l'un après l'autre.
+- Si le serveur Mercure refuse les visiteurs anonymes (erreur 401 dans la console), faites-lui connaître l'utilisateur :
+  `mercure('planning', {subscribe: 'planning'})` ajoute le cookie qu'il attend.
+- Après une coupure du réseau, le calendrier se reconnecte et charge ce qu'il a manqué.
+- Si le serveur Mercure n'a pas la même adresse que votre application, son réglage `cors_origins` doit contenir l'adresse de
+  l'application, et non `*` : le navigateur envoie les cookies, pour les messages privés.
 
 ## Les journées entières
 
