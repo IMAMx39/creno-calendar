@@ -5,7 +5,7 @@
     <form action="{{ path('add') }}" method="post"><button>Add</button> <span id="answer"></span></form>
     <form action="{{ path('other') }}" data-turbo-frame="search"><button>Search</button></form>
     <turbo-frame id="search"></turbo-frame>
-    {{ creno_calendar(events: path('events', mode ? {mode} : {}), weekends: weekends, create_url: path('new'), frame: frame, refresh_url: hub) }}
+    {{ creno_calendar(events: path('events', mode ? {mode} : {}), weekends: weekends, create_url: path('new'), frame: frame, refresh_url: hub, views: views, view: views ? 'list' : null) }}
     {% if plainDialog %}
         <turbo-frame id="booking"></turbo-frame>
     {% else %}

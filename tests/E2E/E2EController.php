@@ -33,6 +33,7 @@ final class E2EController extends AbstractController
             'plainDialog' => $request->query->has('plain'),
             'displays' => $displays,
             'weekends' => $session->get('weekends', true),
+            'views' => $request->query->has('list') ? ['month', 'day', 'list'] : null,
             'hub' => $request->query->has('live') ? getenv('CRENO_E2E_HUB') : null,
         ]);
     }

@@ -6,6 +6,7 @@ namespace Imamx95\Creno;
 
 use Imamx95\Creno\Calendar\CalendarOptions;
 use Imamx95\Creno\Calendar\EventSerializer;
+use Imamx95\Creno\Calendar\IcalReader;
 use Imamx95\Creno\Controller\CalendarRangeResolver;
 use Imamx95\Creno\Controller\EventChangeResolver;
 use Imamx95\Creno\Twig\CrenoExtension;
@@ -45,7 +46,7 @@ final class CrenoBundle extends AbstractBundle
             ->performNoDeepMerging()
             ->requiresAtLeastOneElement()
             ->enumPrototype()->values(CalendarOptions::VIEWS)->end()
-            ->defaultValue(CalendarOptions::VIEWS)
+            ->defaultValue(CalendarOptions::DEFAULT_VIEWS)
             ->validate()
                 ->always(CalendarOptions::checkViews(...))
             ->end();
@@ -103,6 +104,9 @@ final class CrenoBundle extends AbstractBundle
 
         $services->set(EventSerializer::class)
             ->args([$config['timezone']]);
+
+        $services->set(IcalReader::class)
+            ->args([service(EventSerializer::class)]);
 
         foreach ([CalendarRangeResolver::class, EventChangeResolver::class] as $resolver) {
             $services->set($resolver)

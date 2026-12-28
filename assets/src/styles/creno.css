@@ -1,5 +1,5 @@
 /*
- * Creno: month, week and day calendar.
+ * Creno: month, week, day and list calendar.
  * Customization: override the --creno-* variables on :root or on a parent element. The :where() below let the application
  * win, whatever the order of the style sheets.
  * The font is the one of the page, unless --creno-font is defined.
@@ -19,7 +19,7 @@
     --creno-danger: #dc2626;
     /* Share of the color of an event in its background: light enough for the text to stay readable */
     --creno-event-tint: 16%;
-    /* Week and day views: height of the frame that scrolls, and of an hour */
+    /* Week, day and list views: height of the frame that scrolls, and of an hour */
     --creno-height: 680px;
     --creno-hour-height: 52px;
 }
@@ -75,7 +75,7 @@
     white-space: nowrap;
 }
 
-.creno-calendar :is(button, a, input, .creno-event, .creno-scroller):focus-visible {
+.creno-calendar :is(button, a, input, .creno-event, .creno-scroller, .creno-list):focus-visible {
     outline: 2px solid var(--creno-accent);
     outline-offset: 2px;
 }
@@ -276,6 +276,7 @@
 /* ---------- Days ---------- */
 
 .creno-month,
+.creno-list,
 .creno-scroller {
     border: 1px solid var(--creno-border);
     border-radius: var(--creno-radius);
@@ -555,6 +556,28 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     background: inherit;
 }
 
+/* ---------- List ---------- */
+
+.creno-list { position: relative; max-height: var(--creno-height); overflow: hidden auto; }
+.creno-list__day { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; }
+.creno-list__day + .creno-list__day { border-block-start: 1px solid var(--creno-border); }
+.creno-list__day .creno-day__name { align-self: start; padding-block: 6px; }
+.creno-list__day .creno-day__text { display: flex; align-items: center; gap: 8px; }
+.creno-list__events { display: grid; gap: 6px; }
+.creno-list .creno-event {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.creno-list .creno-event__time { min-width: 140px; }
+.creno-list__empty { margin: 0; padding: 40px 16px; color: var(--creno-muted); text-align: center; }
+
 /* ---------- Small calendar ---------- */
 
 @container creno (max-width: 640px) {
@@ -598,6 +621,12 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     .creno-time { --creno-side: 48px; }
     .creno-time--week { --creno-day-width: 104px; }
     .creno-time--resources { --creno-day-width: 120px; }
+
+    /* List: the name of the day above its number, the time above the title */
+    .creno-list__day { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 10px 8px; }
+    .creno-list__day .creno-day__text { flex-direction: column-reverse; gap: 2px; }
+    .creno-list .creno-event { min-height: 44px; }
+    .creno-list .creno-event__time { min-width: 100%; }
 }
 
 @media (forced-colors: active) {

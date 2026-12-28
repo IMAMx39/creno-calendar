@@ -70,11 +70,9 @@ final class EventSerializer
         $start = new \DateTimeImmutable($data['start'], $utc);
         $end = new \DateTimeImmutable($data['end'], $utc);
         $duration = $end->getTimestamp() - $start->getTimestamp();
-        // Whole days are dates of the calendar, whatever the time zone of PHP
-        $wall = fn (\DateTimeImmutable $date): \DateTimeImmutable => $range->allDay ? new \DateTimeImmutable($date->format(self::DATE), $utc) : $this->toWallTime($date);
 
         $occurrences = [];
-        foreach ($recurrence->between($start, $end, $wall($range->start), $wall($range->end), $this->getTimezone()) as $occurrence) {
+        foreach ($recurrence->between($start, $end, ...$this->toWallRange($range), timezone: $this->getTimezone()) as $occurrence) {
             $day = $occurrence->format(self::DATE);
             // When the clocks go forward, 02:30 does not exist and becomes 03:30, as for the other events
             $occurrenceStart = $data['allDay'] ? $occurrence : $this->toWallTime($this->fromWallTime($occurrence));
@@ -92,6 +90,17 @@ final class EventSerializer
         }
 
         return $occurrences;
+    }
+
+    /**
+     * @return array{\DateTimeImmutable, \DateTimeImmutable} displayed times, held by UTC dates
+     */
+    public function toWallRange(CalendarRange $range): array
+    {
+        // Whole days are dates of the calendar, whatever the time zone of PHP
+        $wall = fn (\DateTimeImmutable $date): \DateTimeImmutable => $range->allDay ? new \DateTimeImmutable($date->format(self::DATE), new \DateTimeZone('UTC')) : $this->toWallTime($date);
+
+        return [$wall($range->start), $wall($range->end)];
     }
 
     /**
@@ -170,7 +179,7 @@ final class EventSerializer
     /**
      * Time displayed by the calendar, held by a UTC date so that every day lasts 24 hours.
      */
-    private function toWallTime(\DateTimeImmutable $date): \DateTimeImmutable
+    public function toWallTime(\DateTimeImmutable $date): \DateTimeImmutable
     {
         // Not with a text: PHP cannot read the year 10000
         return self::addSeconds($date, $this->getTimezone()->getOffset($date))->setTimezone(new \DateTimeZone('UTC'));
@@ -179,7 +188,7 @@ final class EventSerializer
     /**
      * An event "without an end" often ends on 9999-12-31, and even one day later once this day is included.
      */
-    private static function readable(\DateTimeImmutable $date): \DateTimeImmutable
+    public static function readable(\DateTimeImmutable $date): \DateTimeImmutable
     {
         $utc = new \DateTimeZone('UTC');
 
@@ -190,7 +199,7 @@ final class EventSerializer
      * PHP does not document which time it picks when it exists twice. The rule here is the one of iCalendar (RFC 5545):
      * the first of the two times and, for a time that does not exist, the offset used before the change.
      */
-    private function fromWallTime(\DateTimeImmutable $wallTime): \DateTimeImmutable
+    public function fromWallTime(\DateTimeImmutable $wallTime): \DateTimeImmutable
     {
         $timezone = $this->getTimezone();
         $before = self::addSeconds($wallTime, -$timezone->getOffset(self::addSeconds($wallTime, -self::DAY)));

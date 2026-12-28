@@ -8,6 +8,10 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 
 - Real time, with an optional Mercure hub: `creno_calendar(refresh_url: mercure('planning'))` loads the events again when the
   application publishes an update. The changes missed during a cut of the network are loaded too.
+- A list view: the events of the month, day after day. It is not offered by default: `views: [month, week, day, list]`. The
+  events can be opened there, but not moved.
+- `calendarFile()` in `CalendarTrait`: the events as an iCalendar file, for Google Calendar, Outlook or Apple Calendar.
+- `IcalReader` shows the events of an iCalendar file. It needs the optional `sabre/vobject` package.
 
 ### Fixed
 

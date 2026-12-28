@@ -126,6 +126,21 @@ export function layoutColumns(events, day, minMinutes = 30) {
 }
 
 /**
+ * Days of the list view that have events, the long ones first. An event is repeated on each of its days.
+ *
+ * @param {CalendarEvent[]} events
+ * @param {WallTime[]} days
+ * @returns {{ day: WallTime, segments: { event: CalendarEvent, isStart: boolean, isEnd: boolean }[] }[]}
+ */
+export function layoutList(events, days) {
+    const sorted = [...events].sort((a, b) => Number(isLong(b)) - Number(isLong(a)) || compareEvents(a, b));
+
+    return days
+        .map((day) => ({ day, segments: sorted.filter((event) => isOnDay(event, day)).map((event) => ({ event, ...edges(event, day, day) })) }))
+        .filter(({ segments }) => segments.length > 0);
+}
+
+/**
  * Same width for all the columns; an event takes the free columns on its right.
  *
  * @param {ColumnSegment[][]} group

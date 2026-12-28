@@ -54,6 +54,7 @@ public function move(Booking $booking, EventChange $change): Response
 - [Rooms, people, vehicles](#rooms-people-vehicles)
 - [Recurring events](#recurring-events)
 - [Real time](#real-time)
+- [iCalendar: Google Calendar, Outlook, Apple Calendar](#icalendar-google-calendar-outlook-apple-calendar)
 - [All-day events](#all-day-events)
 - [Time zones](#time-zones)
 - [Security](#security)
@@ -165,8 +166,8 @@ skill, run the same command again.
 | Ready-made forms, permissions, EasyAdmin | No, your controllers do it | No | **Yes** | No |
 | One column per room or person | **Yes** | With FullCalendar Premium (from $480) | Not documented | Not documented |
 | Recurring events | Yes, with `rlanvin/php-rrule` | Yes, with FullCalendar | Not documented | Not documented |
-| List view | No | **Yes**, with FullCalendar | Not documented | Not documented |
-| iCal feeds | No | Yes, with a FullCalendar plugin | **Yes**, in both directions | **Yes** |
+| List view | **Yes** | **Yes**, with FullCalendar | Not documented | Not documented |
+| iCal feeds | **Yes**, export and read-only display | Yes, with a FullCalendar plugin | **Yes**, in both directions | **Yes** |
 | Real-time refresh | **Yes**, with Mercure | Not documented | **Yes**, with Mercure | Not documented |
 | Symfony and PHP | 7.4 LTS or 8.2+, PHP 8.2+ | 7 with PHP 8.2+, 8 with PHP 8.4+ | 8, PHP 8.4+ | 8.1+, PHP 8.5+ |
 
@@ -176,7 +177,7 @@ skill, run the same command again.
 
 **Choose something else when:**
 
-- you need a list view, iCal or Google Calendar feeds, printing, a timeline, or React, Vue or Angular
+- you need a two-way synchronization with Google Calendar, printing, a timeline, or React, Vue or Angular
   components: FullCalendar does much more than Creno;
 - you want a ready-to-use event manager, with its entity, its forms, EasyAdmin, iCal and real time: look at
   `jean-sebastien-christophe/ux-calendar-bundle`.
@@ -670,6 +671,68 @@ public function move(Booking $booking, EventChange $change, EntityManagerInterfa
 - If the hub has another address than your application, its `cors_origins` setting must contain the address of the
   application, and not `*`: the browser sends the cookies, for private updates.
 
+## iCalendar: Google Calendar, Outlook, Apple Calendar
+
+**Showing your events in another application.** `calendarFile()` returns the same `Event` objects as an `.ics` file. A
+recurring event keeps its rule, and there is no period to give:
+
+```php
+#[Route('/calendar/{calendarToken:user}.ics', name: 'calendar_file', methods: ['GET'])]
+public function file(User $user, BookingRepository $bookings): Response
+{
+    // findFor() is a query of your repository: the events of this user, for example since last year
+    $events = array_map(
+        fn (Booking $booking) => Event::create($booking->id, $booking->title, $booking->startsAt, $booking->endsAt),
+        $bookings->findFor($user, new \DateTimeImmutable('-1 year')),
+    );
+
+    return $this->calendarFile($events, name: 'My bookings');
+}
+```
+
+The user gives the complete address, `url('calendar_file', {calendarToken: app.user.calendarToken})`, to their application:
+“From URL” in Google Calendar, “Subscribe from web” in Outlook.
+
+- **The other application is not logged in.** The address itself must be the secret: a long random text for each user, such as
+  `bin2hex(random_bytes(32))`, in a unique column. Let this address through in the `access_control` of your firewall, and let the
+  user change it if it was given to the wrong person.
+- **It is not immediate.** The other application decides when it reads the address again, sometimes after a day. Google and
+  Outlook on the web need an address that is reachable from the internet: it does not work with `localhost`.
+- The events are read-only there. The color and the resource are not in the file: add the room to the title or to the
+  description if it is useful.
+- An address such as `/bookings/42` becomes a complete link to your site.
+
+**Showing another calendar in yours.** This needs one more package, which reads the files:
+
+```bash
+composer require sabre/vobject
+```
+
+```php
+use Imamx95\Creno\Calendar\IcalReader;
+
+public function events(CalendarRange $range, IcalReader $reader, HttpClientInterface $client, CacheInterface $cache): Response
+{
+    $content = $cache->get('holidays_ics', function (ItemInterface $item) use ($client): string {
+        $item->expiresAfter(3600);
+
+        return $client->request('GET', 'https://example.com/holidays.ics')->getContent();
+    });
+
+    return $this->calendarEvents($reader->read($content, $range));
+}
+```
+
+- **Creno downloads and stores nothing.** Keep the file in a cache, as above: the calendar asks for the events at each change
+  of period. If the file cannot be downloaded, decide whether your own events must still be shown.
+- **If your users give the address**, someone can use it to reach your internal network. Wrap the client in the
+  `NoPrivateNetworkHttpClient` of Symfony.
+- The events cannot be moved. To change their color: `array_map(fn (Event $event) => $event->color('#0a7'), $events)`.
+- Recurring events are supported, with their exceptions. Canceled events, events repeated every hour, and events with a
+  mistake are left out. The additional dates (`RDATE`) of an event that also has a rule are ignored.
+- An event without a title is shown as “…”: `$reader->read($content, $range, untitled: 'Busy')` changes it.
+- A content that is not an iCalendar file throws an `\InvalidArgumentException`.
+
 ## All-day events
 
 Without any change in your code, an event dropped on the “All day” row is saved from midnight to midnight: it stays on
@@ -768,7 +831,7 @@ Here are the default values:
 # config/packages/creno.yaml
 creno:
     timezone: null              # time zone of the displayed times; null = the one of PHP
-    views: [month, week, day]   # views offered, in this order
+    views: [month, week, day]   # views offered, in this order; add list to show the events of the month as a list
     view: month                 # first view
     first_day: 1                # 1 = Monday, 7 = Sunday
     weekends: true              # show Saturday and Sunday

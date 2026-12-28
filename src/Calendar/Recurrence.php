@@ -80,6 +80,30 @@ final class Recurrence
     }
 
     /**
+     * @return array<string, string> parts of the rule, UNTIL as it was written
+     */
+    public function getRule(): array
+    {
+        return $this->parts;
+    }
+
+    /**
+     * Last time displayed, for a rule that has UNTIL.
+     */
+    public function getUntil(\DateTimeZone $timezone): \DateTimeImmutable
+    {
+        return self::parseUntil($this->parts['UNTIL'], $timezone);
+    }
+
+    /**
+     * @return list<string> days without an occurrence: "2026-12-28"
+     */
+    public function getExceptions(): array
+    {
+        return array_keys($this->except);
+    }
+
+    /**
      * @return array<string, string>
      */
     private static function parse(string $rule): array

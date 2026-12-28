@@ -7,7 +7,10 @@ namespace Imamx95\Creno\Controller;
 use Imamx95\Creno\Calendar\CalendarRange;
 use Imamx95\Creno\Calendar\Event;
 use Imamx95\Creno\Calendar\EventSerializer;
+use Imamx95\Creno\Calendar\IcalWriter;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Service\Attribute\Required;
 use Symfony\Contracts\Translation\TranslatableInterface;
@@ -36,12 +39,14 @@ trait CalendarTrait
 {
     private ?EventSerializer $crenoSerializer = null;
     private ?TranslatorInterface $crenoTranslator = null;
+    private ?RequestStack $crenoRequests = null;
 
     #[Required]
-    public function setCrenoServices(EventSerializer $serializer, ?TranslatorInterface $translator = null): void
+    public function setCrenoServices(EventSerializer $serializer, ?TranslatorInterface $translator = null, ?RequestStack $requests = null): void
     {
         $this->crenoSerializer = $serializer;
         $this->crenoTranslator = $translator;
+        $this->crenoRequests = $requests;
     }
 
     /**
@@ -52,16 +57,42 @@ trait CalendarTrait
      */
     protected function calendarEvents(iterable $events, ?CalendarRange $range = null): Response
     {
-        if (null === $this->crenoSerializer) {
-            throw new \LogicException(\sprintf('The services of Creno were not injected into "%s". Is the controller autowired?', static::class));
-        }
-
+        $serializer = $this->getCrenoSerializer();
         $data = [];
         foreach ($events as $event) {
-            array_push($data, ...$this->crenoSerializer->serializeAll($event, $range));
+            array_push($data, ...$serializer->serializeAll($event, $range));
         }
 
         return new JsonResponse(['events' => $data]);
+    }
+
+    /**
+     * iCalendar file with the same events, for Google Calendar, Outlook, Apple Calendar… A recurring event keeps its rule: there
+     * is no period to give.
+     *
+     * These applications read the address without the session of the user: an address that they can follow must contain a
+     * secret, checked by the controller.
+     *
+     * @param iterable<Event> $events
+     * @param string|null     $name   name of the calendar in the other application
+     */
+    protected function calendarFile(iterable $events, string $filename = 'calendar.ics', ?string $name = null): Response
+    {
+        $content = (new IcalWriter($this->getCrenoSerializer()))->write($events, $name, $this->crenoRequests?->getCurrentRequest()?->getSchemeAndHttpHost());
+
+        return new Response($content, headers: [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                str_replace(['/', '\\'], '-', $filename),
+                preg_replace('/[^\x20-\x24\x26-\x2E\x30-\x5B\x5D-\x7E]/', '-', $filename) ?? '',
+            ),
+        ]);
+    }
+
+    private function getCrenoSerializer(): EventSerializer
+    {
+        return $this->crenoSerializer ?? throw new \LogicException(\sprintf('The services of Creno were not injected into "%s". Is the controller autowired?', static::class));
     }
 
     /**
