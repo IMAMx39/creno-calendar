@@ -2,9 +2,10 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
-## Unreleased
+## 0.3.0 — 2026-12-28
 
-After the update, run `php bin/console cache:clear`: with an old cache, the calendar can stay empty in development.
+To update: `composer require imamx95/creno-calendar:^0.3`, then `php bin/console cache:clear`. With an old cache, the calendar
+can stay empty in development.
 
 ### Added
 

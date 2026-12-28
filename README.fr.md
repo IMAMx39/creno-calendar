@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **État : 0.2.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
+> **État : 0.3.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
 > [CHANGELOG](CHANGELOG.md) (en anglais).
 
 ## Sommaire
@@ -738,11 +738,12 @@ public function events(CalendarRange $range, IcalReader $reader, HttpClientInter
   du `NoPrivateNetworkHttpClient` de Symfony.
 - Les événements ne se déplacent pas. Pour changer leur couleur :
   `array_map(fn (Event $event) => $event->color('#0a7'), $events)`.
-- Les événements répétés sont pris en charge, avec leurs exceptions. Les événements annulés, ceux répétés toutes les heures et
-  ceux qui contiennent une erreur sont laissés de côté. Les dates ajoutées (`RDATE`) à un événement qui a aussi une règle sont
+- Les événements répétés sont pris en charge, avec leurs exceptions. Les événements annulés, ceux qui contiennent une
+  erreur et les règles rares comme `FREQ=HOURLY` sont laissés de côté. Les dates ajoutées (`RDATE`) à un événement qui a aussi une règle sont
   ignorées.
 - Un événement sans titre s'affiche « … » : `$reader->read($content, $range, untitled: 'Occupé')` le change.
-- Un contenu qui n'est pas un fichier iCalendar lance une `\InvalidArgumentException`.
+- Un contenu qui n'est pas un fichier iCalendar, ou qui a trop d'événements, lance une `\InvalidArgumentException`. Si le
+  fichier vient de quelqu'un d'autre, limitez aussi la taille que vous téléchargez.
 
 ## Les journées entières
 
