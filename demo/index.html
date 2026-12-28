@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Creno, demo</title>
 <link rel="stylesheet" href="../assets/src/styles/creno.css">
+<link rel="stylesheet" id="look">
 <style>
     body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f4f4f6; color: #18181b; }
     main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
@@ -18,10 +19,11 @@
 <main>
     <!-- JavaScript core without Symfony. At the root of the repository: php -S localhost:8000, then open /demo/ -->
     <form>
-        <label>Events <select name="events"><option>0</option><option selected>5</option><option>200</option></select></label>
+        <label>Events <select name="events"><option>0</option><option selected>5</option><option>30</option><option>200</option></select></label>
         <label>Language <select name="locale"><option>en</option><option>fr</option><option>de</option><option>ar</option></select></label>
-        <label>Theme <select name="theme"><option value="">automatic</option><option>light</option><option>dark</option></select></label>
-        <label>Views <select name="views"><option>month,week,day</option><option>week,day</option><option>month</option></select></label>
+        <label>Look <select name="look"><option value="">default</option><option value="trame">Trame</option><option value="brise">Brise</option><option value="encre">Encre</option><option value="mosaique">Mosaïque</option></select></label>
+        <label>Mode <select name="theme"><option value="">automatic</option><option>light</option><option>dark</option></select></label>
+        <label>Views <select name="views"><option>month,week,day</option><option>month,week,day,list</option><option>week,day</option><option>month</option></select></label>
         <label>Weekends <select name="weekends"><option>yes</option><option>no</option></select></label>
     </form>
     <div id="calendar"></div>
@@ -77,8 +79,9 @@
 
     let calendar;
     function start() {
-        const { events: count, locale, theme, views, weekends } = Object.fromEntries(new FormData(form));
+        const { events: count, locale, look, theme, views, weekends } = Object.fromEntries(new FormData(form));
         document.documentElement.dataset.theme = theme;
+        document.getElementById('look').href = look ? `../assets/src/styles/creno-${look}.css` : 'data:text/css,';
         document.documentElement.lang = locale;
         document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
         calendar?.destroy();

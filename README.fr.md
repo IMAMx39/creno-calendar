@@ -156,7 +156,7 @@ version plus récente du skill, relancez la même commande.
   série ?
 - **Des dates fiables.** Le fuseau du navigateur ne change jamais un événement. Les changements d'heure et les journées
   entières sont testés.
-- **Clavier et tactile compris**, thèmes clair et sombre, thèmes Bootstrap 5.3 et Tailwind CSS 4, 7 langues.
+- **Clavier et tactile compris**, quatre thèmes, modes clair et sombre, thèmes Bootstrap 5.3 et Tailwind CSS 4, 7 langues.
 
 | | Creno | FullCalendar avec [`tattali/calendar-bundle`](https://github.com/tattali/CalendarBundle) | [`jean-sebastien-christophe/ux-calendar-bundle`](https://github.com/JsD3v/ux-calendar-bundle) | [`survos/ux-calendar-bundle`](https://github.com/survos/ux-calendar-bundle) |
 |---|---|---|---|---|
@@ -890,6 +890,42 @@ Ces valeurs s'appliquent aussi au mode sombre. Pour y mettre une autre couleur, 
 | `--creno-event-tint` | Force de la couleur dans le fond des événements |
 | `--creno-height`, `--creno-hour-height` | Hauteur des vues semaine et jour, et d'une heure |
 | `--creno-font` | Police, si ce n'est pas celle de la page |
+
+### Thèmes
+
+Sans thème, le calendrier garde son apparence par défaut. Quatre autres sont fournis, chacun en clair et en sombre :
+
+| Thème | Fichier | Apparence |
+|---|---|---|
+| Trame | `creno-trame.css` | Dense et sobre, pour les outils de gestion |
+| Brise | `creno-brise.css` | Aéré, presque sans lignes, pour les agendas peu remplis |
+| Encre | `creno-encre.css` | Noir et blanc, la couleur d'un événement n'est qu'un trait fin |
+| Mosaïque | `creno-mosaique.css` | Chaque jour est une tuile, pour les équipes et les tablettes |
+
+| <img src="docs/images/theme-trame.png" alt="Mois avec le thème Trame" width="400"> | <img src="docs/images/theme-brise.png" alt="Mois avec le thème Brise" width="400"> |
+|---|---|
+| <img src="docs/images/theme-encre.png" alt="Mois avec le thème Encre" width="400"> | <img src="docs/images/theme-mosaique.png" alt="Mois avec le thème Mosaïque" width="400"> |
+
+Déclarez celui que vous voulez, en plus de `creno.css` :
+
+```php
+// importmap.php
+return [
+    // …
+    '@imamx95/creno-calendar/styles/creno-encre.css' => [
+        'path' => '@imamx95/creno-calendar/styles/creno-encre.css',
+        'type' => 'css',
+    ],
+];
+```
+
+```js
+// assets/app.js
+import '@imamx95/creno-calendar/styles/creno-encre.css';
+```
+
+Utilisez un seul thème par page, et pas avec celui de Bootstrap ou de Tailwind ci-dessous. Pour l'ajuster, changez les
+variables sur `.creno-calendar` et non sur `:root`. Mosaïque en a une de plus : `--creno-board`, la couleur entre les tuiles.
 
 ### Thèmes Bootstrap et Tailwind
 
