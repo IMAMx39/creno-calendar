@@ -30,6 +30,14 @@
                 <source>creno.day</source>
                 <target>Dag</target>
             </trans-unit>
+            <trans-unit id="creno.list">
+                <source>creno.list</source>
+                <target>Lijst</target>
+            </trans-unit>
+            <trans-unit id="creno.no_events">
+                <source>creno.no_events</source>
+                <target>Geen afspraken</target>
+            </trans-unit>
             <trans-unit id="creno.all_day">
                 <source>creno.all_day</source>
                 <target>Hele dag</target>

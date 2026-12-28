@@ -30,6 +30,8 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         'month' => ['creno.month', 'Month'],
         'week' => ['creno.week', 'Week'],
         'day' => ['creno.day', 'Day'],
+        'list' => ['creno.list', 'List'],
+        'noEvents' => ['creno.no_events', 'No events'],
         'allDay' => ['creno.all_day', 'All day'],
         // An application can translate them again: "Rooms", "Team"…
         'resources' => ['creno.resources', 'Resources'],
@@ -73,12 +75,14 @@ final class CrenoRuntime implements RuntimeExtensionInterface
      *
      * There is no time zone here: PHP reads the dates sent back by the calendar in the configured one.
      *
-     * @param string                          $events    URL that returns the events, see CalendarTrait::calendarEvents()
-     * @param string|null                     $createUrl URL that creates an event, with the chosen slot; null = no creation
-     * @param string|null                     $frame     id of the Turbo Frame where the events and the creation form are opened, which
-     *                                                   may be in a <dialog>; null = whole page
+     * @param string                          $events     URL that returns the events, see CalendarTrait::calendarEvents()
+     * @param string|null                     $createUrl  URL that creates an event, with the chosen slot; null = no creation
+     * @param string|null                     $frame      id of the Turbo Frame where the events and the creation form are opened, which
+     *                                                    may be in a <dialog>; null = whole page
      * @param array<string>|null              $views
-     * @param iterable<CalendarResource>|null $resources rooms, people, vehicles…, in the order of the columns; null = none
+     * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns; null = none
+     * @param string|null                     $refreshUrl URL of a Mercure hub, given by mercure(): the events are loaded again after
+     *                                                    each update; null = no real time
      */
     public function renderCalendar(
         string $events,
@@ -92,6 +96,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         ?int $snap = null,
         ?int $defaultDuration = null,
         ?iterable $resources = null,
+        ?string $refreshUrl = null,
     ): string {
         if (null !== $frame && 1 !== preg_match('/^\S+$/D', $frame)) {
             throw new \InvalidArgumentException(\sprintf('The "frame" option must be the id of a Turbo Frame, "%s" given.', $frame));
@@ -113,6 +118,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
             'options' => [
                 'eventsUrl' => self::checkUrl('events', $events),
                 'createUrl' => null === $createUrl ? null : self::checkUrl('create_url', $createUrl),
+                'refreshUrl' => null === $refreshUrl ? null : self::checkUrl('refresh_url', $refreshUrl),
                 'frame' => $frame,
                 ...get_object_vars($options),
                 'resources' => null === $resources ? null : self::resources($resources),

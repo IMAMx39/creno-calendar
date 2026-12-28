@@ -18,6 +18,7 @@
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^11.0",
         "rlanvin/php-rrule": "^2.6 || ^3.0",
+        "sabre/vobject": "^4.5 || ^5.0",
         "symfony/asset-mapper": "^7.4 || ^8.0",
         "symfony/browser-kit": "^7.4 || ^8.0",
         "symfony/translation": "^7.4 || ^8.0",
@@ -26,11 +27,14 @@
     },
     "conflict": {
         "rlanvin/php-rrule": "<2.6",
+        "sabre/vobject": "<4.5",
         "symfony/http-kernel": "<7.4.27 || >=8.0,<8.2.2"
     },
     "suggest": {
         "imamx95/bip": "To show the error messages of the calendar as toasts",
         "rlanvin/php-rrule": "To repeat events with Event::repeat()",
+        "sabre/vobject": "To show the events of an iCalendar file with IcalReader",
+        "symfony/mercure-bundle": "To show the changes of the other users in real time",
         "symfony/translation": "To translate the interface labels",
         "symfony/ux-turbo": "To open events in a Turbo Frame and answer a move with a Turbo Stream"
     },

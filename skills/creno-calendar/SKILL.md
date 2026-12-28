@@ -98,6 +98,9 @@ has the complete code.
 | Create an event with a click, a form in a dialog | "Creating and opening events" |
 | One column for each room, person or machine | "Rooms, people, vehicles" |
 | Events every week or every month | "Recurring events" |
+| See the changes of the other users without reloading | "Real time", from version 0.3 |
+| A list of the events, easier to read on a phone | "Configuration", the `list` view, from version 0.3 |
+| Show the events in Google Calendar or Outlook, or show another calendar here | "iCalendar", from version 0.3 |
 | Holidays and whole days | "All-day events" |
 | Users in another time zone than the server | "Time zones" |
 | Hours, first day, weekends | "Configuration" |

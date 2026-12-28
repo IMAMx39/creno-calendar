@@ -17,6 +17,8 @@ export class DragGesture {
     #current = null;
     /** Whether the finger on the screen has dragged: until it leaves, it must neither scroll nor click. */
     #held = false;
+    /** Whether the pointer is down, even where there is nothing to drag. */
+    pressed = false;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     #longPress;
     /** @type {AbortController|null} listeners of the current gesture */
@@ -33,6 +35,7 @@ export class DragGesture {
      * @param {(context: T, point: { x: number, y: number }) => void} hooks.move
      * @param {(point: { x: number, y: number }) => void} hooks.scroll called on each frame, to scroll near an edge
      * @param {(context: T, dropped: boolean) => void} hooks.end dropped: false when the gesture is canceled
+     * @param {() => void} hooks.release the pointer has left, and its click is over
      */
     constructor(element, hooks) {
         this.hooks = hooks;
@@ -61,6 +64,7 @@ export class DragGesture {
         if (event.isPrimary === false || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
             return;
         }
+        this.#waitRelease(event.pointerId);
         const context = this.hooks.grab(event);
         if (context === null) {
             return;
@@ -95,6 +99,27 @@ export class DragGesture {
                 this.cancel();
             }
         }, { signal, capture: true });
+    }
+
+    /** @param {number} pointerId */
+    #waitRelease(pointerId) {
+        this.pressed = true;
+        const listeners = new AbortController();
+        const { signal } = listeners;
+        const release = () => {
+            listeners.abort();
+            this.pressed = false;
+            // The click comes just after
+            setTimeout(() => this.hooks.release());
+        };
+        for (const type of ['pointerup', 'pointercancel']) {
+            document.addEventListener(type, (event) => {
+                if (/** @type {PointerEvent} */ (event).pointerId === pointerId) {
+                    release();
+                }
+            }, { signal });
+        }
+        window.addEventListener('blur', release, { signal });
     }
 
     /**

@@ -33,6 +33,8 @@ final class E2EController extends AbstractController
             'plainDialog' => $request->query->has('plain'),
             'displays' => $displays,
             'weekends' => $session->get('weekends', true),
+            'views' => $request->query->has('list') ? ['month', 'day', 'list'] : null,
+            'hub' => $request->query->has('live') ? getenv('CRENO_E2E_HUB') : null,
         ]);
     }
 
@@ -123,6 +125,7 @@ final class E2EController extends AbstractController
         }
         $session = $request->getSession();
         $session->set('changes', [$id => $change] + $session->get('changes', []));
+        self::publish();
 
         return $this->acceptChange();
     }
@@ -133,11 +136,18 @@ final class E2EController extends AbstractController
     {
         $session = $request->getSession();
         $session->set('added', $session->get('added', 0) + 1);
+        self::publish();
 
         return new Response(
             '<turbo-stream action="update" target="answer"><template>Saved</template></turbo-stream>',
             headers: ['Content-Type' => 'text/vnd.turbo-stream.html'],
         );
+    }
+
+    /** With Mercure: $hub->publish(new Update('planning', 'refresh')). */
+    private static function publish(): void
+    {
+        file_get_contents((string) getenv('CRENO_E2E_HUB'), false, stream_context_create(['http' => ['method' => 'POST', 'timeout' => 2]]));
     }
 
     #[Route('/hide-weekends', name: 'hide_weekends', methods: ['GET'])]

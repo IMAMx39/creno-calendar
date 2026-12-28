@@ -4,7 +4,7 @@ import { DragGesture } from './drag.js';
 import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
 import { mergeLabels, moreLabel } from './labels.js';
-import { isLong, layoutColumns, layoutRows } from './layout.js';
+import { isLong, layoutColumns, layoutList, layoutRows } from './layout.js';
 import { movePeriod, nextPeriod, resizePeriod, selectPeriod, seriesPeriod, stepPeriod } from './move.js';
 import { SeriesDialog } from './series.js';
 
@@ -34,7 +34,7 @@ import { SeriesDialog } from './series.js';
  * @typedef {import('./layout.js').CalendarEvent & Omit<EventData, 'start'|'end'>} DisplayedEvent
  *
  * @typedef {object} CalendarOptions
- * @property {View[]} [views]
+ * @property {View[]} [views] default: month, week and day
  * @property {View} [view]
  * @property {string} [date] first date shown; default: today
  * @property {number} [firstDay] 1 = Monday, 7 = Sunday
@@ -106,11 +106,13 @@ const DRAG_CLASSES = {
 const SCROLL_MARGIN = 12;
 
 /**
- * Month, week and day calendar, without dependencies. Knows nothing about Stimulus or Symfony.
+ * Month, week, day and list calendar, without dependencies. Knows nothing about Stimulus or Symfony.
  */
 export class Calendar {
     /** @type {DisplayedEvent[]} */
     #events = [];
+    /** Whether the events of the period shown are known: otherwise, an empty list means nothing. */
+    #complete = false;
     /** @type {Set<WallTime>} first day of the unfolded weeks, when only the month view is offered */
     #unfolded = new Set();
     /** @type {HTMLElement|null} */
@@ -131,6 +133,8 @@ export class Calendar {
     #saving = new Map();
     /** @type {Drag|null} */
     #drag = null;
+    /** Whether new events wait for the release of the pointer. */
+    #waiting = false;
     #gesture;
     #keys;
     /** What screen readers say about the moves. */
@@ -187,6 +191,11 @@ export class Calendar {
             move: (drag, point) => this.#dragTo(drag, point),
             scroll: (point) => this.#scrollNear(point),
             end: (drag, dropped) => this.#endDrag(drag, dropped),
+            release: () => {
+                if (this.#waiting && !this.#gesture.pressed && !this.#destroyed) {
+                    this.#render();
+                }
+            },
         });
         this.#keys = new KeyGesture(this.body, {
             grab: (target) => this.#grabWithKeys(target),
@@ -231,7 +240,12 @@ export class Calendar {
      */
     setEvents(events) {
         this.#events = events.map((event) => ({ ...event, start: parse(event.start), end: parse(event.end) }));
-        this.#render();
+        this.#complete = true;
+        // Drawn again under the pointer, an event would lose its click, or its long press
+        this.#waiting = this.#gesture.pressed;
+        if (!this.#waiting) {
+            this.#render();
+        }
     }
 
     /**
@@ -295,6 +309,8 @@ export class Calendar {
         this.view = view;
         this.time = time;
         this.#unfolded.clear();
+        // The events of the new period are loaded by onNavigate()
+        this.#complete = this.options.onNavigate === undefined;
         this.#render(false);
         this.options.onNavigate?.(this);
     }
@@ -367,6 +383,7 @@ export class Calendar {
             // The end of the drag displays the new events
             return;
         }
+        this.#waiting = false;
         this.#rows = [];
         this.#columns = [];
         const { view, formats } = this;
@@ -376,6 +393,7 @@ export class Calendar {
             month: () => formats.month.format(this.time),
             week: () => formats.period.formatRange(rows[0][0], rows[0][rows[0].length - 1]),
             day: () => formats.day.format(rows[0][0]),
+            list: () => formats.month.format(this.time),
         }[view]();
         for (const [name, element] of this.viewButtons) {
             element.setAttribute('aria-pressed', String(name === view));
@@ -386,6 +404,9 @@ export class Calendar {
         if (view === 'month') {
             this.#scroller = null;
             this.body.replaceChildren(this.#monthView(rows));
+        } else if (view === 'list') {
+            this.#scroller = null;
+            this.#renderList(rows[0], samePeriod);
         } else {
             this.#renderTimeView(rows[0], samePeriod);
         }
@@ -450,6 +471,57 @@ export class Calendar {
         this.#rows.push({ days, element: week, firstLine: 2, lines });
 
         return week;
+    }
+
+    /**
+     * List view: only the days that have events. They cannot be moved, there is no grid to drop them on.
+     *
+     * @param {WallTime[]} days
+     * @param {boolean} samePeriod
+     */
+    #renderList(days, samePeriod) {
+        const { formats } = this;
+        const position = samePeriod ? this.body.querySelector('.creno-list')?.scrollTop : undefined;
+        const groups = layoutList(this.#shownEvents(), days);
+        const elements = groups.map(({ day, segments }) => h(
+            'div',
+            { class: classes('creno-list__day', { 'creno-day--today': day === this.today }) },
+            this.#dayName(day, [
+                h('span', { class: 'creno-day__number', text: formats.number.format(new Date(day).getUTCDate()) }),
+                h('span', { class: 'creno-head__weekday', text: formats.weekday.format(day) }),
+            ]),
+            h('div', { class: 'creno-list__events' }, ...segments.map((segment) => this.#listEvent(segment))),
+        ));
+        const list = h(
+            'div',
+            { class: 'creno-list', 'data-creno-key': 'list', tabindex: 0, role: 'group', 'aria-label': this.title.textContent },
+            ...elements,
+            ...(elements.length === 0 && this.#complete ? [h('p', { class: 'creno-list__empty', text: this.labels.noEvents })] : []),
+        );
+        this.body.replaceChildren(list);
+        // Starts with today, or with the next day that has events
+        const next = days.includes(this.today) ? groups.findIndex(({ day }) => day >= this.today) : 0;
+        list.scrollTop = position || (next > 0 ? elements[next].offsetTop : 0);
+    }
+
+    /** @param {{ event: DisplayedEvent, isStart: boolean, isEnd: boolean }} segment */
+    #listEvent(segment) {
+        const { event, isStart, isEnd } = segment;
+        const { time } = this.formats;
+        let text = this.labels.allDay;
+        if (!event.allDay && isStart) {
+            text = isEnd ? time.formatRange(event.start, event.end) : `${time.format(event.start)} –`;
+        } else if (!event.allDay && isEnd) {
+            text = `– ${time.format(event.end)}`;
+        }
+        const resource = this.#resources.get(event.resource ?? '')?.title;
+
+        return this.#event(segment, false, { class: 'creno-event' }, [
+            h('span', { class: 'creno-event__time', text }),
+            ' ',
+            eventTitle(event),
+            ...[resource, event.description].filter(Boolean).flatMap((detail) => [' ', h('span', { class: 'creno-event__description', text: detail })]),
+        ]);
     }
 
     /**
@@ -782,7 +854,7 @@ export class Calendar {
 
     /** @param {DisplayedEvent} event */
     #canMove(event) {
-        return Boolean(event.moveUrl) && this.options.onChange !== undefined;
+        return this.view !== 'list' && Boolean(event.moveUrl) && this.options.onChange !== undefined;
     }
 
     #cancelDrag() {

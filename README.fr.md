@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **État : 0.2.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
+> **État : 0.3.** Creno est testé, mais jeune : l'API peut encore changer avant la 1.0. Les changements sont dans le
 > [CHANGELOG](CHANGELOG.md) (en anglais).
 
 ## Sommaire
@@ -53,6 +53,8 @@ public function move(Booking $booking, EventChange $change): Response
 - [Créer et ouvrir un événement](#créer-et-ouvrir-un-événement)
 - [Salles, personnes, véhicules](#salles-personnes-véhicules)
 - [Les événements répétés](#les-événements-répétés)
+- [Le temps réel](#le-temps-réel)
+- [iCalendar : Google Agenda, Outlook, Calendrier d'Apple](#icalendar--google-agenda-outlook-calendrier-dapple)
 - [Les journées entières](#les-journées-entières)
 - [Les fuseaux horaires](#les-fuseaux-horaires)
 - [La sécurité](#la-sécurité)
@@ -167,9 +169,9 @@ version plus récente du skill, relancez la même commande.
 | Formulaires, droits et EasyAdmin prêts à l'emploi | Non, c'est le rôle de vos contrôleurs | Non | **Oui** | Non |
 | Une colonne par salle ou par personne | **Oui** | Avec FullCalendar Premium (à partir de 480 $) | Non documenté | Non documenté |
 | Événements répétés | Oui, avec `rlanvin/php-rrule` | Oui, avec FullCalendar | Non documenté | Non documenté |
-| Vue liste | Non | **Oui**, avec FullCalendar | Non documenté | Non documenté |
-| Flux iCal | Non | Oui, avec un plugin de FullCalendar | **Oui**, dans les deux sens | **Oui** |
-| Mise à jour en temps réel | Non | Non documenté | **Oui**, avec Mercure | Non documenté |
+| Vue liste | **Oui** | **Oui**, avec FullCalendar | Non documenté | Non documenté |
+| Flux iCal | **Oui**, export et affichage en lecture seule | Oui, avec un plugin de FullCalendar | **Oui**, dans les deux sens | **Oui** |
+| Mise à jour en temps réel | **Oui**, avec Mercure | Non documenté | **Oui**, avec Mercure | Non documenté |
 | Symfony et PHP | 7.4 LTS ou 8.2+, PHP 8.2+ | 7 avec PHP 8.2+, 8 avec PHP 8.4+ | 8, PHP 8.4+ | 8.1+, PHP 8.5+ |
 
 <sub>Vérifié en décembre 2026 dans le README et la documentation de chaque projet, sur Packagist et sur fullcalendar.io.
@@ -178,7 +180,7 @@ version plus récente du skill, relancez la même commande.
 
 **Choisissez autre chose si :**
 
-- il vous faut une vue liste, des flux iCal ou Google Agenda, l'impression, une frise, ou des
+- il vous faut une synchronisation dans les deux sens avec Google Agenda, l'impression, une frise, ou des
   composants React, Vue ou Angular : FullCalendar fait bien plus que Creno ;
 - vous voulez un gestionnaire d'événements prêt à l'emploi, avec son entité, ses formulaires, EasyAdmin, iCal et le temps
   réel : regardez
@@ -634,6 +636,115 @@ $this->entityManager->flush();
 - Creno calcule seulement les occurrences qu'il affiche. Une vérification comme « cette salle est déjà prise » doit chercher
   elle-même les occurrences de la série, avec le même paquet.
 
+## Le temps réel
+
+Quand plusieurs personnes utilisent le même calendrier, chacune peut voir les changements des autres sans recharger la page.
+C'est facultatif, et il faut un serveur [Mercure](https://symfony.com/doc/current/mercure.html) :
+
+```bash
+composer require symfony/mercure-bundle
+```
+
+Donnez l'adresse du serveur au calendrier. `planning` est un nom de votre choix :
+
+```twig
+{{ creno_calendar(events: path('planning_events'), refresh_url: mercure('planning')) }}
+```
+
+Envoyez ensuite un signal chaque fois que votre application enregistre un changement : après un déplacement, mais aussi dans
+vos formulaires et vos commandes.
+
+```php
+use Symfony\Component\Mercure\HubInterface;
+use Symfony\Component\Mercure\Update;
+
+#[Route('/bookings/{id}/move', name: 'booking_move', methods: ['POST'])]
+public function move(Booking $booking, EventChange $change, EntityManagerInterface $em, HubInterface $hub): Response
+{
+    // … vérifier et enregistrer, comme avant
+    $em->flush();
+    $hub->publish(new Update('planning', 'refresh'));
+
+    return $this->acceptChange();
+}
+```
+
+- **Le signal ne contient aucune donnée.** Creno ignore son contenu et redemande les événements à votre action `events` :
+  chacun reçoit seulement ce qu'il a le droit de voir. Ne donnez pas de `type` au message, le calendrier ne l'entendrait pas.
+- **Un déplacement en cours n'est pas interrompu** : les nouveaux événements apparaissent à la fin. Si deux personnes
+  déplacent le même événement, votre contrôleur reçoit les deux changements, l'un après l'autre.
+- Si le serveur Mercure refuse les visiteurs anonymes (erreur 401 dans la console), faites-lui connaître l'utilisateur :
+  `mercure('planning', {subscribe: 'planning'})` ajoute le cookie qu'il attend.
+- Après une coupure du réseau, le calendrier se reconnecte et charge ce qu'il a manqué.
+- Si le serveur Mercure n'a pas la même adresse que votre application, son réglage `cors_origins` doit contenir l'adresse de
+  l'application, et non `*` : le navigateur envoie les cookies, pour les messages privés.
+
+## iCalendar : Google Agenda, Outlook, Calendrier d'Apple
+
+**Montrer vos événements dans une autre application.** `calendarFile()` renvoie les mêmes objets `Event` dans un fichier
+`.ics`. Un événement répété garde sa règle, et il n'y a pas de période à donner :
+
+```php
+#[Route('/calendar/{calendarToken:user}.ics', name: 'calendar_file', methods: ['GET'])]
+public function export(User $user, BookingRepository $bookings): Response
+{
+    // findFor() est une requête de votre repository : les événements de cet utilisateur, par exemple depuis un an
+    $events = array_map(
+        fn (Booking $booking) => Event::create($booking->id, $booking->title, $booking->startsAt, $booking->endsAt),
+        $bookings->findFor($user, new \DateTimeImmutable('-1 year')),
+    );
+
+    return $this->calendarFile($events, name: 'Mes réservations');
+}
+```
+
+L'utilisateur donne l'adresse complète, `url('calendar_file', {calendarToken: app.user.calendarToken})`, à son application :
+« À partir de l'URL » dans Google Agenda, « S'abonner à partir du web » dans Outlook.
+
+- **L'autre application n'est pas connectée à votre site.** C'est l'adresse elle-même qui doit être secrète : un long texte au
+  hasard pour chaque utilisateur, comme `bin2hex(random_bytes(32))`, dans une colonne unique. Laissez passer cette adresse dans
+  l'`access_control` de votre pare-feu, et permettez à l'utilisateur d'en changer s'il l'a donnée à la mauvaise personne.
+- **Ce n'est pas immédiat.** L'autre application décide quand elle relit l'adresse, parfois un jour plus tard. Google et
+  Outlook sur le web demandent une adresse accessible depuis internet : cela ne marche pas avec `localhost`.
+- Les événements y sont en lecture seule. La couleur et la ressource ne sont pas dans le fichier : ajoutez la salle au titre
+  ou à la description si c'est utile.
+- Une adresse comme `/bookings/42` devient un lien complet vers votre site.
+
+**Montrer un autre agenda dans le vôtre.** Il faut un paquet de plus, qui lit les fichiers :
+
+```bash
+composer require sabre/vobject
+```
+
+```php
+use Imamx95\Creno\Calendar\IcalReader;
+
+public function events(CalendarRange $range, IcalReader $reader, HttpClientInterface $client, CacheInterface $cache): Response
+{
+    $content = $cache->get('holidays_ics', function (ItemInterface $item) use ($client): string {
+        $item->expiresAfter(3600);
+
+        return $client->request('GET', 'https://example.com/holidays.ics')->getContent();
+    });
+
+    return $this->calendarEvents($reader->read($content, $range));
+}
+```
+
+- **Creno ne télécharge et n'enregistre rien.** Gardez le fichier en cache, comme ci-dessus : le calendrier demande les
+  événements à chaque changement de période. Si le fichier ne peut pas être téléchargé, décidez si vos propres événements
+  doivent quand même s'afficher.
+- **Si vos utilisateurs donnent l'adresse**, quelqu'un peut s'en servir pour atteindre votre réseau interne. Entourez le client
+  du `NoPrivateNetworkHttpClient` de Symfony.
+- Les événements ne se déplacent pas. Pour changer leur couleur :
+  `array_map(fn (Event $event) => $event->color('#0a7'), $events)`.
+- Les événements répétés sont pris en charge, avec leurs exceptions. Les événements annulés, ceux qui contiennent une
+  erreur et les règles rares comme `FREQ=HOURLY` sont laissés de côté. Les dates ajoutées (`RDATE`) à un événement qui a aussi une règle sont
+  ignorées.
+- Un événement sans titre s'affiche « … » : `$reader->read($content, $range, untitled: 'Occupé')` le change.
+- Un contenu qui n'est pas un fichier iCalendar, ou qui a trop d'événements, lance une `\InvalidArgumentException`. Si le
+  fichier vient de quelqu'un d'autre, limitez aussi la taille que vous téléchargez.
+
 ## Les journées entières
 
 Sans rien changer à votre code, un événement déposé sur la ligne « Journée » est enregistré de minuit à minuit : il reste
@@ -735,7 +846,7 @@ Voici les valeurs par défaut :
 # config/packages/creno.yaml
 creno:
     timezone: null              # fuseau des heures affichées ; null = celui de PHP
-    views: [month, week, day]   # vues proposées, dans cet ordre
+    views: [month, week, day]   # vues proposées, dans cet ordre ; ajoutez list pour les événements du mois en liste
     view: month                 # vue de départ
     first_day: 1                # 1 = lundi, 7 = dimanche
     weekends: true              # afficher samedi et dimanche
