@@ -2,7 +2,7 @@
 
 {% block body %}
     {{ creno_calendar(
-        events: path('staff_events', {count: staff|length}),
+        events: path('staff_events', {count: staff|length, open: app.request.query.getInt('open')}),
         create_url: path('room_new'),
         views: ['week', 'planning'],
         view: 'planning',

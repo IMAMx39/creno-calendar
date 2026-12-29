@@ -540,9 +540,10 @@ export class Calendar {
      * @param {boolean} samePeriod
      */
     #renderPlanning(days, samePeriod) {
+        const openDays = '.creno-planning__row--open > .creno-planning__days';
         const previous = this.body.querySelector('.creno-scroller--planning');
         // From one week to the next, the same people stay on the screen
-        const position = previous && { top: previous.scrollTop, left: previous.scrollLeft };
+        const position = previous && { top: previous.scrollTop, left: previous.scrollLeft, open: previous.querySelector(openDays)?.scrollTop };
         const planning = planningView({
             days,
             today: this.today,
@@ -564,13 +565,14 @@ export class Calendar {
         this.body.replaceChildren(scroller);
 
         // The scrollbar of the events to assign must not shift their days
-        const open = /** @type {HTMLElement} */ (scroller.querySelector('.creno-planning__row--open > .creno-planning__days'));
+        const open = /** @type {HTMLElement} */ (scroller.querySelector(openDays));
         open.style.setProperty('--creno-scrollbar', `${open.offsetWidth - open.clientWidth}px`);
         // An event moved with the keyboard must not stay under the top
         scroller.style.setProperty('--creno-top', `${planning.top.offsetHeight}px`);
         const heads = /** @type {HTMLElement[]} */ ([...scroller.querySelectorAll('.creno-head')]);
         const today = Math.max(0, days.indexOf(this.today));
         scroller.scrollTop = position?.top ?? 0;
+        open.scrollTop = (samePeriod ? position?.open : undefined) ?? 0;
         scroller.scrollLeft = (samePeriod ? position?.left : undefined) ?? heads[today].offsetLeft - heads[0].offsetLeft;
     }
 
@@ -841,9 +843,10 @@ export class Calendar {
 
     /** @param {Place} place */
     #placeText(place) {
-        const resource = this.#resources.get(place.resource ?? '');
+        const isOpen = this.view === 'planning' && place.resource === undefined;
+        const resource = isOpen ? this.labels.unassigned : this.#resources.get(place.resource ?? '')?.title;
 
-        return [this.#periodText(place), resource?.title].filter(Boolean).join(', ');
+        return [this.#periodText(place), resource].filter(Boolean).join(', ');
     }
 
     /**
@@ -1103,13 +1106,13 @@ export class Calendar {
     }
 
     /**
-     * Columns where an event can be dropped. The one of the events without a resource only takes back its own: it is not
-     * always there, and PHP would not know what to do with an event that loses its resource.
+     * Columns where an event can be dropped. In the day view, the one of the events without a resource only takes back its
+     * own: it is not always there. In the planning, the row of the events to assign takes them all: someone may withdraw.
      *
      * @param {Drag} drag
      */
     #dropColumns({ type, event }) {
-        return this.#columns.filter((column) => type !== 'move' || column.resource !== null || isInColumn(event, column, this.#resources));
+        return this.#columns.filter((column) => type !== 'move' || column.resource !== null || column.isOpen || isInColumn(event, column, this.#resources));
     }
 
     /**
@@ -1211,7 +1214,13 @@ export class Calendar {
         if (this.#planning) {
             const { segments } = layoutPlanning([event], this.#planning.days);
             for (const column of this.#columns.filter((other) => isInColumn(event, other, this.#resources))) {
-                segments.forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#planningEvent(segment)));
+                const parent = /** @type {HTMLElement} */ (column.element);
+                for (const segment of segments) {
+                    const element = this.#planningEvent(segment);
+                    // The row of the events to assign may have scrolled
+                    element.style.top = `${parent.scrollTop}px`;
+                    add(parent, element);
+                }
             }
             return;
         }
@@ -1372,7 +1381,11 @@ function isInColumn(event, { resource, isOpen }, resources) {
  * @param {Column} column
  * @returns {string|undefined}
  */
-function resourceAfterDrop(event, { resource }) {
+function resourceAfterDrop(event, { resource, isOpen }) {
+    if (isOpen) {
+        return undefined;
+    }
+
     return resource ? resource.id : event.resource;
 }
 

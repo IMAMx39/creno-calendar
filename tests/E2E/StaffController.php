@@ -58,6 +58,10 @@ final class StaffController extends AbstractController
                 $missions["$id-$day"] = ['Order picking', $id, "$day 07:00", "$day 15:00", 'Logis Nord'];
             }
         }
+        // All on Thursday
+        for ($number = 1; $number <= $request->query->getInt('open'); ++$number) {
+            $missions["open-$number"] = ["Mission $number", null, '24 08:00', '24 15:00', 'Port terminal'];
+        }
         /** @var array<string, EventChange> $changes */
         $changes = $request->getSession()->get('staff_changes', []);
 
