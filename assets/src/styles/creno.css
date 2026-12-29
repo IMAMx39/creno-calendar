@@ -502,8 +502,13 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     --creno-day-width: 0px;
     min-width: calc(var(--creno-side) + var(--creno-columns) * var(--creno-day-width));
 }
-/* Resources: beyond the width of the calendar, they scroll sideways */
-.creno-time--resources { --creno-day-width: 140px; }
+/* Resources: beyond the width of the calendar, they scroll sideways. A column grows with its events side by side */
+.creno-time--resources {
+    --creno-day-width: 140px;
+    --creno-event-width: 110px;
+    min-width: calc(var(--creno-side) + var(--creno-widths));
+}
+.creno-time--resources :is(.creno-heads, .creno-allday__days, .creno-time__days) { grid-template-columns: var(--creno-tracks); }
 .creno-time--resources .creno-time__days { position: relative; }
 .creno-time__top,
 .creno-time__body {

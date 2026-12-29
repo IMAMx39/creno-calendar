@@ -126,6 +126,32 @@ test('with twenty rooms, the names and the hours stay visible', async ({ page })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('a column grows with its events side by side, and the others keep their width', async ({ page }) => {
+    await page.route('**/rooms/events*', async (route) => {
+        const response = await route.fetch();
+        const { events, ...rest } = await response.json();
+        const visit = events.find(({ title }) => title === 'Visit');
+        await route.fulfill({ response, json: { ...rest, events: [...events, ...[1, 2, 3].map((id) => ({ ...visit, id: `extra-${id}`, title: `Extra ${id}` }))] } });
+    });
+    await page.setViewportSize({ width: 700, height: 700 });
+    await open(page);
+
+    const widths = await columns(page).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().width)));
+    expect(widths).toEqual([140, 140, 140, 440]);
+    // The names and the "all day" row follow the same widths
+    const lefts = (selector) => page.locator(selector).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().left)));
+    expect(await lefts('.creno-head--resource')).toEqual(await lefts('.creno-time__day'));
+    expect(await lefts('.creno-allday__day')).toEqual(await lefts('.creno-time__day'));
+
+    // The event is dropped in the column under the pointer, whatever the widths
+    await page.locator('.creno-scroller').evaluate((element) => { element.scrollLeft = 9999; });
+    const from = await event(page, 'Visit').boundingBox();
+    const to = await columns(page).nth(2).boundingBox();
+    await grab(event(page, 'Visit'), { x: to.x + 70 - from.x - from.width / 2, y: 0 });
+    await page.mouse.up();
+    await expect.poll(() => changes).toEqual(['visit 2026-12-24T11:00:00 2026-12-24T12:00:00 3']);
+});
+
 test('an event goes to a room outside of the screen', async ({ page }) => {
     await open(page, '?count=20&complete');
     const frame = await page.locator('.creno-scroller').boundingBox();

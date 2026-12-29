@@ -107,6 +107,15 @@ describe('columns', () => {
         expect(heads()).toEqual(['Atlas', 'Cobalt', 'Mistral']);
     });
 
+    it('says that the events are to assign when the planning is offered', () => {
+        create([at('a', '1'), at('b')], { views: ['planning', 'day'] });
+        expect(heads()).toEqual(['Atlas', 'Cobalt', 'Mistral', 'Unassigned']);
+
+        // The resource of an event is not in the list: this one has somebody
+        calendar.setEvents([at('b'), at('c', 'removed')]);
+        expect(heads()).toEqual(['Atlas', 'Cobalt', 'Mistral', 'No resource']);
+    });
+
     it('is an ordinary day without resources', () => {
         for (const resources of [undefined, null, []]) {
             create([at('a', '1')], { resources });

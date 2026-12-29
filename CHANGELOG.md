@@ -9,12 +9,14 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 - A `daily_hours` option, off by default, for shifts of several days. In the week and day views, an event from Monday 8:00 to
   Thursday 16:00 is in the grid each day from 8:00 to 16:00, and no longer at the top with the whole days. The list view and the
   window of a day show the same hours.
+- Day view with the `resources` option: a column grows when several of its events are at the same time, so that each one stays
+  readable. The `--creno-event-width` variable is the smallest width of these events, 110 pixels by default.
 - Week and day views: the title and the hours of an event of two hours or more stay visible when its start is scrolled out.
 
 ### Changed
 
 - Month and week views: with the `resources` option, the name of the resource follows the title of the event. When the planning
-  view is offered, an event without a resource says “Unassigned”, also in the list view.
+  view is offered, an event without a resource says “Unassigned”, also in the list view, and so does their column in the day view.
 - Month view: "+2 more" opens a small window over the day, with all its events, and no longer leaves the month. A button leads
   to the day view, if it is offered. When only the month view is offered, the week is not unfolded any more.
 
