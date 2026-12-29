@@ -6,6 +6,7 @@ namespace Imamx95\Creno\Tests\Integration;
 
 use Imamx95\Creno\Calendar\CalendarResource;
 use Imamx95\Creno\Tests\Integration\Fixtures\TestKernel;
+use Imamx95\Creno\Twig\CrenoRuntime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -175,6 +176,39 @@ final class TwigTest extends TestCase
             ['views' => ['month', 'week'], 'view' => 'week', 'firstDay' => 1, 'weekends' => true, 'scrollTime' => '09:00', 'snap' => 5, 'defaultDuration' => 90],
             \array_slice(self::options(self::render($container, "{{ creno_calendar('/e', views: ['month', 'week'], view: 'week', first_day: 1, weekends: true, scroll_time: '09:00', snap: 5, default_duration: 90) }}")), 4, 7),
         );
+    }
+
+    #[DataProvider('provideThemes')]
+    public function testTheme(string $theme): void
+    {
+        self::assertFileExists(\dirname(__DIR__, 2)."/assets/src/styles/creno-$theme.css");
+        $html = self::render($this->boot(['theme' => $theme]), "{{ creno_calendar('/e') }}");
+
+        self::assertMatchesRegularExpression("#^<link rel=\"stylesheet\" href=\"/assets/@imamx95/creno-calendar/styles/creno-$theme-[\\w-]+\\.css\">\\s*<div#", $html);
+        self::assertSame('/e', self::options($html)['eventsUrl']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideThemes(): iterable
+    {
+        foreach (CrenoRuntime::THEMES as $theme) {
+            yield $theme => [$theme];
+        }
+    }
+
+    public function testNoThemeByDefault(): void
+    {
+        self::assertStringNotContainsString('<link', self::render($this->boot(), "{{ creno_calendar('/e') }}"));
+    }
+
+    public function testThemeWithoutAssetMapper(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('add "import \'@imamx95/creno-calendar/styles/creno-brise.css\';" to your JavaScript');
+
+        self::render($this->boot(['theme' => 'brise'], ['asset_mapper' => ['enabled' => false]]), "{{ creno_calendar('/e') }}");
     }
 
     public function testResources(): void

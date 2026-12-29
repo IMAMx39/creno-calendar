@@ -8,6 +8,8 @@ use Imamx95\Creno\Calendar\CalendarOptions;
 use Imamx95\Creno\Calendar\CalendarResource;
 use Imamx95\Creno\Calendar\EventSerializer;
 use Imamx95\Creno\Calendar\Url;
+use Symfony\Bridge\Twig\Extension\AssetExtension;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 use Twig\Extension\RuntimeExtensionInterface;
@@ -18,6 +20,9 @@ use Twig\Extension\RuntimeExtensionInterface;
 final class CrenoRuntime implements RuntimeExtensionInterface
 {
     public const TRANSLATION_DOMAIN = 'creno';
+
+    /** Style sheets of assets/src/styles: creno-{name}.css. */
+    public const THEMES = ['trame', 'brise', 'encre', 'mosaique', 'bootstrap', 'tailwind'];
 
     /**
      * Interface labels: name => [translation key, default text without translation].
@@ -64,13 +69,14 @@ final class CrenoRuntime implements RuntimeExtensionInterface
     ];
 
     /**
-     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int} $config
+     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, theme: string|null} $config
      */
     public function __construct(
         private readonly Environment $twig,
         private readonly EventSerializer $serializer,
         private readonly array $config,
         private readonly ?TranslatorInterface $translator = null,
+        private readonly ?AssetMapperInterface $assetMapper = null,
     ) {
     }
 
@@ -122,6 +128,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
 
         return $this->twig->render('@Creno/calendar.html.twig', [
             'label' => $labels['calendar'],
+            'stylesheet' => $this->stylesheet(),
             'options' => [
                 'eventsUrl' => self::checkUrl('events', $events),
                 'createUrl' => null === $createUrl ? null : self::checkUrl('create_url', $createUrl),
@@ -157,6 +164,25 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         }
 
         return $data;
+    }
+
+    /**
+     * Public URL of the style sheet of the theme.
+     */
+    private function stylesheet(): ?string
+    {
+        $theme = $this->config['theme'];
+        if (null === $theme) {
+            return null;
+        }
+        $path = \sprintf('@imamx95/creno-calendar/styles/creno-%s.css', $theme);
+        $publicPath = $this->assetMapper?->getPublicPath($path);
+        if (null === $publicPath) {
+            throw new \LogicException(\sprintf('The "theme" option of "creno" needs AssetMapper. With Webpack Encore, remove this option and add "import \'%s\';" to your JavaScript.', $path));
+        }
+
+        // With symfony/asset, asset() adds the base path or the CDN of the application
+        return $this->twig->hasExtension(AssetExtension::class) ? $this->twig->getExtension(AssetExtension::class)->getAssetUrl($path) : $publicPath;
     }
 
     private static function checkUrl(string $option, string $url): string

@@ -24,7 +24,7 @@ final class Kernel extends BaseKernel
 {
     use MicroKernelTrait;
 
-    public function __construct()
+    public function __construct(private readonly ?string $theme = null)
     {
         parent::__construct('e2e', true);
     }
@@ -50,7 +50,7 @@ final class Kernel extends BaseKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/creno-e2e/'.md5(__DIR__).'/cache';
+        return sys_get_temp_dir().'/creno-e2e/'.md5(__DIR__).'/cache'.$this->theme;
     }
 
     public function getLogDir(): string
@@ -95,7 +95,7 @@ final class Kernel extends BaseKernel
         $container->import(\dirname((string) (new \ReflectionClass(TwigBundle::class))->getFileName()).'/Resources/config/importmap.php');
         $container->extension('twig', ['default_path' => __DIR__.'/templates']);
         $container->extension('twig_component', ['anonymous_template_directory' => 'components/', 'defaults' => []]);
-        $container->extension('creno', ['timezone' => 'Europe/Paris']);
+        $container->extension('creno', ['timezone' => 'Europe/Paris', 'theme' => $this->theme]);
 
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(E2EController::class)->public()->tag('controller.service_arguments');

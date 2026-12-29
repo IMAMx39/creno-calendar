@@ -87,6 +87,11 @@ final class CrenoBundle extends AbstractBundle
             ->defaultValue(60)
             ->info('Duration of an event created with a single click, in minutes.');
 
+        $children->enumNode('theme')
+            ->values([null, ...CrenoRuntime::THEMES])
+            ->defaultNull()
+            ->info('Look of all the calendars, in addition to creno.css. null = default look. It needs AssetMapper.');
+
         $root->validate()
             ->always(static function (array $config): array {
                 CalendarOptions::checkView($config['view'], $config['views']);
@@ -96,7 +101,7 @@ final class CrenoBundle extends AbstractBundle
     }
 
     /**
-     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int} $config
+     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, theme: string|null} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -123,6 +128,7 @@ final class CrenoBundle extends AbstractBundle
                 service(EventSerializer::class),
                 $config,
                 service('translator')->nullOnInvalid(),
+                service('asset_mapper')->nullOnInvalid(),
             ])
             ->tag('twig.runtime');
     }
