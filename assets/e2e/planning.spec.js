@@ -109,17 +109,50 @@ test('a refused person puts the mission back', async ({ page }) => {
     await expect(row(page, 'Bruno Martin').locator('.creno-event')).toHaveText([/Inventory/, /Loading/]);
 });
 
-test('Escape cancels, and a drop on the top does not take the mission from its person', async ({ page }) => {
+test('Escape cancels', async ({ page }) => {
     await open(page);
     await grab(event(page, 'Inventory'), { x: 0, y: 200 });
     await page.keyboard.press('Escape');
     await page.mouse.up();
     await expect(page.locator('.creno-event--preview')).toHaveCount(0);
-
-    await grab(event(page, 'Meeting'), { x: 0, y: -70 });
-    await expect(row(page, 'Awa Diallo').locator('.creno-event--preview')).toHaveCount(1);
-    await page.mouse.up();
     expect(changes).toEqual([]);
+});
+
+test('a mission goes back to the ones to assign, then to someone else', async ({ page }) => {
+    await open(page);
+    await grab(event(page, 'Inventory'), await distance(page, 'Inventory', 'Unassigned', 4));
+    await expect(row(page, 'Unassigned').locator('.creno-event--preview')).toBeVisible();
+    await page.mouse.up();
+    await expect.poll(() => changes).toEqual(['morning 2026-12-25T08:00:00 2026-12-25T12:00:00 null']);
+    await expect(page.locator('.creno-event--saving')).toHaveCount(0);
+
+    await page.reload();
+    await loaded(page);
+    await expect(row(page, 'Unassigned').locator('.creno-event')).toHaveCount(2);
+    await expect(row(page, 'Bruno Martin').locator('.creno-event')).toHaveText([/Loading/]);
+
+    await grab(event(page, 'Inventory'), await distance(page, 'Inventory', 'Chloé Petit', 4));
+    await page.mouse.up();
+    await expect(row(page, 'Chloé Petit').locator('.creno-event')).toHaveText([/Night shift/, /Inventory/]);
+    expect(changes).toHaveLength(2);
+});
+
+test('with many missions to assign, their row scrolls and still shows where the mission goes', async ({ page }) => {
+    await open(page, '?open=12');
+    const days = row(page, 'Unassigned').locator('.creno-planning__days');
+    const frame = await days.boundingBox();
+    // The people keep most of the height
+    expect(frame.height).toBeLessThan((await scroller(page).boundingBox()).height / 2);
+    await days.evaluate((element) => element.scrollTo(0, 300));
+
+    await grab(event(page, 'Meeting'), { x: 0, y: frame.y + frame.height / 2 - (await event(page, 'Meeting').boundingBox()).y });
+    const preview = await page.locator('.creno-event--preview').boundingBox();
+    expect(preview.y).toBeGreaterThanOrEqual(frame.y);
+    expect(preview.y + preview.height).toBeLessThanOrEqual(frame.y + frame.height);
+    await page.mouse.up();
+    await expect.poll(() => changes).toHaveLength(1);
+    await expect(page.locator('.creno-event--saving')).toHaveCount(0);
+    await expect.poll(() => days.evaluate((element) => element.scrollTop)).toBe(300);
 });
 
 test('a mission goes to a person outside of the screen', async ({ page }) => {

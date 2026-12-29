@@ -176,7 +176,7 @@ describe('keyboard', () => {
         expect(rows().slice(1, 3)).toEqual(['Awa:', 'Bruno: a 2+2/1']);
     });
 
-    it('assigns an event, but does not take the resource of another one', () => {
+    it('assigns an event, and takes the resource of another one', () => {
         create([mission('open', null, '21T08:00', '21T16:00'), mission('a', '1', '21T08:00', '21T16:00')]);
         move('open', 'ArrowDown', 'ArrowUp');
         expect(status()).toBe('Unassigned');
@@ -186,8 +186,30 @@ describe('keyboard', () => {
         expect(changes.map(([{ id }, { resource }]) => [id, resource])).toEqual([['open', '1']]);
 
         move('a', 'ArrowUp');
+        expect(status()).toBe('Unassigned');
         release();
-        expect(changes).toHaveLength(1);
+        expect(changes).toHaveLength(2);
+        expect(changes[1][0].resource).toBe('1');
+        expect(changes[1][1]).toEqual({ start: '2026-12-21T08:00:00', end: '2026-12-21T16:00:00', allDay: false });
+        expect(rows()[0]).toBe('Unassigned: a 1+1/1');
+    });
+
+    it('says that an event has no resource any more', async () => {
+        create([mission('a', '1', '21T08:00', '21T16:00')]);
+        move('a', 'ArrowUp');
+        release();
+        await new Promise((resolve) => { setTimeout(resolve); });
+        expect(status()).toMatch(/Mission a.*, Unassigned/);
+        expect(rows().slice(0, 2)).toEqual(['Unassigned: a 1+1/1', 'Awa:']);
+        expect(event('a').title).toContain('Unassigned');
+    });
+
+    it('takes an unknown resource away too', () => {
+        create([mission('a', '99', '21T08:00', '21T16:00')]);
+        move('a', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp');
+        release();
+        expect(changes[0][1]).not.toHaveProperty('resource');
+        expect(rows()).toEqual(['Unassigned: a 1+1/1', 'Awa:', 'Bruno:', 'Chloé:']);
     });
 
     it('gives a known resource to an event that had another one', () => {
