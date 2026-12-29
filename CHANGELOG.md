@@ -10,6 +10,7 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
   yet at the top. A night stays on the day when it starts. It is not offered by default, and needs the `resources` option:
   `views: [week, planning]`. An event can go to another day, to another resource, or both, with the mouse, a finger or the
   keyboard (Alt + arrows). It keeps its hours. Back at the top, it no longer has a resource: `$change->resource` is `null`.
+  Its end can be moved day by day, and a click or a drag on empty days opens the form with the person and the days.
 - `CalendarResource::description()`: a second line under the name in this view, such as a job.
 
 ## 0.4.0 — 2026-12-28

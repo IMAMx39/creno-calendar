@@ -155,6 +155,64 @@ test('with many missions to assign, their row scrolls and still shows where the 
     await expect.poll(() => days.evaluate((element) => element.scrollTop)).toBe(300);
 });
 
+/** Middle of a day (from 0) in the row of a person. */
+async function cell(page, person, day) {
+    const box = await row(page, person).locator('.creno-planning__day').nth(day).boundingBox();
+
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test('the end of a mission goes to another day', async ({ page }) => {
+    await open(page);
+    const handle = event(page, 'Night shift').locator('.creno-event__resize');
+    const width = (await page.locator('.creno-planning__day').first().boundingBox()).width;
+    // Another person under the pointer changes nothing
+    await grab(handle, { x: 2 * width, y: 60 });
+    await expect(row(page, 'Chloé Petit').locator('.creno-event--preview')).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(() => changes).toEqual(['night 2026-12-22T21:00:00 2026-12-25T05:00:00 3']);
+    await expect(page.locator('.creno-event--saving')).toHaveCount(0);
+
+    await page.reload();
+    await loaded(page);
+    // Before the first day: one night remains
+    await grab(handle, { x: -3 * width, y: 0 });
+    await page.mouse.up();
+    await expect.poll(() => changes[1]).toBe('night 2026-12-22T21:00:00 2026-12-23T05:00:00 3');
+});
+
+test('a click on an empty day opens the form with the person and the day', async ({ page }) => {
+    await open(page);
+    const { x, y } = await cell(page, 'Chloé Petit', 4);
+    await page.mouse.click(x, y);
+    await expect(page).toHaveURL(/resource=3/);
+    const { searchParams } = new URL(page.url());
+    expect(['start', 'end'].map((name) => searchParams.get(name))).toEqual(['2026-12-25T08:00:00', '2026-12-25T09:00:00']);
+});
+
+test('several empty days make a mission to assign', async ({ page }) => {
+    await open(page);
+    const from = await cell(page, 'Unassigned', 0);
+    const to = await cell(page, 'Unassigned', 2);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // The person under the pointer is not the one where the drag has started
+    await page.mouse.move(to.x, to.y + 100, { steps: 6 });
+    await expect(row(page, 'Unassigned').locator('.creno-event--preview')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/start=/);
+    const { searchParams } = new URL(page.url());
+    expect(['start', 'end', 'resource'].map((name) => searchParams.get(name))).toEqual(['2026-12-21T08:00:00', '2026-12-23T09:00:00', null]);
+});
+
+test('nothing can be created for an unknown person', async ({ page }) => {
+    await open(page);
+    const { x, y } = await cell(page, 'Other resources', 4);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+    await expect(page).toHaveURL(/\/staff$/);
+});
+
 test('a mission goes to a person outside of the screen', async ({ page }) => {
     await open(page, '?count=30');
     const frame = await scroller(page).boundingBox();

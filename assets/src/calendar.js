@@ -5,7 +5,7 @@ import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
 import { mergeLabels, moreLabel } from './labels.js';
 import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutPlanning, layoutRows } from './layout.js';
-import { movePeriod, nextPeriod, resizePeriod, selectPeriod, seriesPeriod, stepPeriod } from './move.js';
+import { movePeriod, nextPeriod, resizeDays, resizePeriod, selectDays, selectPeriod, seriesPeriod, stepDays, stepPeriod } from './move.js';
 import { planningSlot, planningView } from './planning.js';
 import { SeriesDialog } from './series.js';
 
@@ -580,7 +580,7 @@ export class Calendar {
     #planningEvent(segment) {
         const { event, row, column, span, isStart, isEnd } = segment;
 
-        return this.#event(segment, false, {
+        return this.#event(segment, isEnd, {
             class: classes('creno-event', {
                 'creno-event--long': span > 1,
                 'creno-event--continues-before': !isStart,
@@ -937,8 +937,18 @@ export class Calendar {
     /** @param {Drag} drag */
     #clickSlot({ type, from }) {
         if (type === 'select') {
-            this.#select({ ...selectPeriod(from, null, this.options), resource: from.column.resource?.id });
+            this.#select({ ...this.#chosenPeriod(from, null), resource: from.column.resource?.id });
         }
+    }
+
+    /**
+     * Slot of a new event.
+     *
+     * @param {import('./move.js').Slot} from
+     * @param {import('./move.js').Slot|null} to null for a click
+     */
+    #chosenPeriod(from, to) {
+        return (this.#planning ? selectDays : selectPeriod)(from, to, this.options);
     }
 
     // ---------- Moves ----------
@@ -1032,14 +1042,11 @@ export class Calendar {
         const byResource = columns[0].resource !== undefined;
         const isPlanning = this.view === 'planning';
         const right = getComputedStyle(this.body).direction === 'rtl' ? -x : x;
-        const next = {
-            ...stepPeriod(period, { x: byResource && !isPlanning ? 0 : right, y: isPlanning ? 0 : y, resize }, {
-                ...this.options,
-                days: viewRows(this.view, this.time, this.options).flat(),
-                isMonth: this.view === 'month' || isPlanning,
-            }),
-            resource: period.resource,
-        };
+        const options = { ...this.options, days: viewRows(this.view, this.time, this.options).flat(), isMonth: this.view === 'month' || isPlanning };
+        const { start, end, allDay } = isPlanning && resize
+            ? stepDays({ ...drag.event, ...period }, right || y, options)
+            : stepPeriod(period, { x: byResource && !isPlanning ? 0 : right, y: isPlanning ? 0 : y, resize }, options);
+        const next = { start, end, allDay, resource: period.resource };
         // The resources are side by side in the day view, and under each other in the planning
         const shift = isPlanning ? y : right;
         if (byResource && shift !== 0 && !resize) {
@@ -1054,7 +1061,7 @@ export class Calendar {
         this.#drawPreview(drag);
         drag.preview[0]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         // The day only when it changes: the time comes first
-        const sameDay = !next.allDay && startOfDay(next.start) === startOfDay(period.start);
+        const sameDay = !isPlanning && !next.allDay && startOfDay(next.start) === startOfDay(period.start);
         if (next.resource !== period.resource) {
             const other = !isPlanning ? this.labels.noResource : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
             this.#announce(this.#resources.get(next.resource ?? '')?.title ?? other);
@@ -1089,15 +1096,19 @@ export class Calendar {
      */
     #grabSlot(pointer) {
         const target = /** @type {Element} */ (pointer.target);
-        const cell = target.closest('.creno-day, .creno-allday__day, .creno-time__day');
+        const cell = target.closest('.creno-day, .creno-allday__day, .creno-time__day, .creno-planning__day');
         if (!this.options.onSelect || cell === null || target.closest('.creno-event, button') !== null) {
             return null;
         }
         const from = this.#slotAt({ x: pointer.clientX, y: pointer.clientY }, !cell.matches('.creno-time__day'));
+        if (from.column.isOpen === false && from.column.resource === null) {
+            // Row of the unknown resources: nobody to give the event to
+            return null;
+        }
 
         return {
             type: 'select',
-            event: { id: '', title: this.labels.new, ...selectPeriod(from, null, this.options), resource: from.column.resource?.id },
+            event: { id: '', title: this.labels.new, ...this.#chosenPeriod(from, null), resource: from.column.resource?.id },
             from,
             line: 0,
             period: null,
@@ -1176,8 +1187,8 @@ export class Calendar {
             const to = this.#slotAt(point, drag.type === 'move' ? undefined : drag.from.minutes === null, this.#dropColumns(drag));
             period = {
                 move: () => ({ ...movePeriod(drag.event, drag.from, to, this.options), resource: resourceAfterDrop(drag.event, to.column) }),
-                resize: () => ({ ...resizePeriod(drag.event, drag.from, to, this.options), resource: drag.event.resource }),
-                select: () => ({ ...selectPeriod(drag.from, to, this.options), resource: drag.event.resource }),
+                resize: () => ({ ...(this.#planning ? resizeDays(drag.event, (to.day - drag.from.day) / DAY) : resizePeriod(drag.event, drag.from, to, this.options)), resource: drag.event.resource }),
+                select: () => ({ ...this.#chosenPeriod(drag.from, to), resource: drag.event.resource }),
             }[drag.type]();
         }
         if (isSamePeriod(period, drag.period)) {

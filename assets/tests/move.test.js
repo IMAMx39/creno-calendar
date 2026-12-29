@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { formatDate, formatDateTime, isDate, parse } from '../src/dates.js';
-import { movePeriod, nextPeriod, resizePeriod, selectPeriod, stepPeriod } from '../src/move.js';
+import { movePeriod, nextPeriod, resizeDays, resizePeriod, selectDays, selectPeriod, stepDays, stepPeriod } from '../src/move.js';
 
 const event = (start, end) => Object.freeze({ id: '1', start: parse(start), end: parse(end), allDay: isDate(start) });
 /** "2026-12-24 10:15" in the grid, "2026-12-24" in a row of days. */
@@ -70,6 +70,46 @@ describe('resizePeriod', () => {
         ['one day at least', fair, '2026-12-23', '2026-12-07', ['2026-12-22', '2026-12-23']],
     ])('%s', (_, value, from, to, expected) => {
         expect(show(resizePeriod(value, slot(from), slot(to), options))).toEqual(expected);
+    });
+});
+
+describe('resizeDays()', () => {
+    const night = event('2026-12-22T21:00:00', '2026-12-23T05:00:00');
+    it.each([
+        ['one more day', meeting, 1, ['2026-12-24T09:00', '2026-12-25T10:30']],
+        ['fewer days', event('2026-12-21T08:00:00', '2026-12-24T16:00:00'), -2, ['2026-12-21T08:00', '2026-12-22T16:00']],
+        ['not before the first day', event('2026-12-21T08:00:00', '2026-12-24T16:00:00'), -9, ['2026-12-21T08:00', '2026-12-21T16:00']],
+        ['three nights', night, 2, ['2026-12-22T21:00', '2026-12-25T05:00']],
+        ['a night stays a night', night, -1, ['2026-12-22T21:00', '2026-12-23T05:00']],
+        ['until midnight', event('2026-12-22T16:00:00', '2026-12-23T00:00:00'), 1, ['2026-12-22T16:00', '2026-12-24T00:00']],
+        ['no duration', event('2026-12-22T09:00:00', '2026-12-22T09:00:00'), 1, ['2026-12-22T09:00', '2026-12-24T09:00']],
+        ['no change', event('2026-12-22T09:00:00', '2026-12-22T09:00:00'), 0, ['2026-12-22T09:00', '2026-12-22T09:00']],
+        ['all day', fair, 2, ['2026-12-22', '2026-12-26']],
+        ['all day, not before the first day', fair, -9, ['2026-12-22', '2026-12-23']],
+        ['clock change', event('2027-03-26T08:00:00', '2027-03-26T16:00:00'), 3, ['2027-03-26T08:00', '2027-03-29T16:00']],
+    ])('%s', (_, value, days, expected) => {
+        expect(show(resizeDays(value, days))).toEqual(expected);
+    });
+
+    it('stays in the days shown with the keyboard, and skips the hidden weekends', () => {
+        const days = ['2026-12-24', '2026-12-25', '2026-12-28'].map(parse);
+        const step = (value, by) => show(stepDays(value, by, { days, weekends: false }));
+
+        expect(step(event('2026-12-25T08:00:00', '2026-12-25T16:00:00'), 1)).toEqual(['2026-12-25T08:00', '2026-12-28T16:00']);
+        expect(step(event('2026-12-25T08:00:00', '2026-12-28T16:00:00'), -1)).toEqual(['2026-12-25T08:00', '2026-12-25T16:00']);
+        expect(step(event('2026-12-25T08:00:00', '2026-12-28T16:00:00'), 1)).toEqual(['2026-12-25T08:00', '2026-12-28T16:00']);
+        expect(step(event('2026-12-26T08:00:00', '2026-12-28T16:00:00'), -1)).toEqual(['2026-12-26T08:00', '2026-12-26T16:00']);
+    });
+});
+
+describe('selectDays()', () => {
+    it.each([
+        ['a click', '2026-12-24', null, {}, ['2026-12-24T08:30', '2026-12-24T09:30']],
+        ['several days', '2026-12-24', '2026-12-26', { defaultDuration: 480 }, ['2026-12-24T08:30', '2026-12-26T16:30']],
+        ['backwards', '2026-12-24', '2026-12-22', {}, ['2026-12-22T08:30', '2026-12-24T09:30']],
+        ['nights', '2026-12-24', '2026-12-25', { scrollTime: '21:00', defaultDuration: 480 }, ['2026-12-24T21:00', '2026-12-26T05:00']],
+    ])('%s', (_, from, to, more, expected) => {
+        expect(show(selectDays(slot(from), to && slot(to), { scrollTime: '08:30', defaultDuration: 60, ...more }))).toEqual(expected);
     });
 });
 
