@@ -623,7 +623,9 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     align-items: start;
     min-height: 56px;
 }
-.creno-planning__row--open > .creno-planning__days { max-height: calc(var(--creno-height) * 0.35); overflow: hidden auto; scrollbar-width: thin; background: var(--creno-subtle); }
+.creno-planning__row--open > .creno-planning__days { max-height: calc(var(--creno-height) * 0.35); background: var(--creno-subtle); }
+/* Only when it is needed: the texts of the long events do not follow in a zone that scrolls */
+.creno-planning__row--open > .creno-planning__days--scrolls { overflow: hidden auto; scrollbar-width: thin; }
 .creno-planning__row--open > .creno-planning__days > * { margin-inline-end: 0; }
 .creno-planning__day { grid-row: 1 / -1; align-self: stretch; }
 .creno-planning__day + .creno-planning__day { border-inline-start: 1px solid var(--creno-border); }
@@ -705,6 +707,11 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     .creno-planning { --creno-side: 104px; --creno-day-width: 112px; }
     .creno-planning__side { padding-inline: 8px; }
     .creno-planning__name > .creno-planning__title { white-space: normal; overflow-wrap: anywhere; }
+    /* The hours are complete. A text is never wider than a day, otherwise the last day of a long event would hide its start */
+    .creno-planning .creno-event > :is(.creno-event__title, .creno-event__time) { white-space: normal; overflow-wrap: anywhere; }
+    .creno-planning .creno-event > .creno-event__time { text-wrap: balance; }
+    .creno-planning .creno-event > .creno-event__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .creno-planning .creno-event--long > :is(.creno-event__title, .creno-event__time, .creno-event__description) { max-width: min(100%, calc(var(--creno-day-width) - 26px)); }
 
     /* List: the name of the day above its number, the time above the title */
     .creno-list__day { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 10px 8px; }

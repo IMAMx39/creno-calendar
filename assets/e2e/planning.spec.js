@@ -268,6 +268,17 @@ test.describe('on a phone', () => {
         expect((await name.boundingBox()).x).toBe(side.x);
     });
 
+    test('the hours are complete, and never under the names', async ({ page }) => {
+        await open(page);
+        const side = await row(page, 'Awa Diallo').locator('.creno-planning__side').boundingBox();
+        for (const name of ['Meeting', 'Forklift driver needed']) {
+            const time = event(page, name).locator('.creno-event__time');
+            const box = await time.boundingBox();
+            expect(box.x).toBeGreaterThanOrEqual(side.x + side.width);
+            expect(await time.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+        }
+    });
+
     test('in Arabic too, from right to left', async ({ page }) => {
         await open(page);
         await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
@@ -283,21 +294,33 @@ test.describe('on a phone', () => {
 test.describe('with a finger', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 750 } });
 
-    test('a long press moves a mission', async ({ page }) => {
-        await open(page);
+    /** Long press on a place, then a move. */
+    async function touch(page, from, distance) {
         const session = await page.context().newCDPSession(page);
-        const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
-        const box = await event(page, 'Forklift driver needed').boundingBox();
-        const { y } = await distance(page, 'Forklift driver needed', 'Bruno Martin', 3);
-        const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        await touch('touchStart', [from]);
+        const send = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+        await send('touchStart', [from]);
         await expect(page.locator('.creno-event--preview')).toBeVisible();
         for (let i = 1; i <= 8; ++i) {
-            await touch('touchMove', [{ x: from.x, y: from.y + (y * i) / 8 }]);
+            await send('touchMove', [{ x: from.x + (distance.x * i) / 8, y: from.y + (distance.y * i) / 8 }]);
             await page.waitForTimeout(16);
         }
-        await touch('touchEnd', []);
+        await send('touchEnd', []);
+    }
+
+    test('a long press moves a mission', async ({ page }) => {
+        await open(page);
+        const box = await event(page, 'Forklift driver needed').boundingBox();
+        const { y } = await distance(page, 'Forklift driver needed', 'Bruno Martin', 3);
+        await touch(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, { x: 0, y });
 
         await expect.poll(() => changes).toEqual(['open 2026-12-24T08:00:00 2026-12-24T16:00:00 2']);
+    });
+
+    test('a long press near the end changes the last day', async ({ page }) => {
+        await open(page);
+        const box = await event(page, 'Forklift driver needed').boundingBox();
+        await touch(page, { x: box.x + box.width - 8, y: box.y + box.height / 2 }, { x: 112, y: 0 });
+
+        await expect.poll(() => changes).toEqual(['open 2026-12-24T08:00:00 2026-12-25T16:00:00 null']);
     });
 });

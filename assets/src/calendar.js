@@ -566,6 +566,7 @@ export class Calendar {
 
         // The scrollbar of the events to assign must not shift their days
         const open = /** @type {HTMLElement} */ (scroller.querySelector(openDays));
+        open.classList.toggle('creno-planning__days--scrolls', open.scrollHeight > open.clientHeight);
         open.style.setProperty('--creno-scrollbar', `${open.offsetWidth - open.clientWidth}px`);
         // An event moved with the keyboard must not stay under the top
         scroller.style.setProperty('--creno-top', `${planning.top.offsetHeight}px`);
