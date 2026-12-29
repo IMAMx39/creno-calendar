@@ -68,7 +68,7 @@
 
 /* ---------- Days ---------- */
 
-.creno-calendar :is(.creno-month__head, .creno-time__top, .creno-time__top .creno-time__side) { background: var(--creno-subtle); }
+.creno-calendar :is(.creno-month__head, .creno-time__top, .creno-time__top .creno-time__side, .creno-planning__top, .creno-planning__top > .creno-planning__side) { background: var(--creno-subtle); }
 .creno-calendar .creno-month__head span { padding-block: 5px; }
 .creno-calendar .creno-day--today .creno-day__number,
 .creno-calendar .creno-day--today button.creno-day__name:hover .creno-day__number { background: none; color: var(--creno-accent); font-weight: 750; }
