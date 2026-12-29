@@ -31,12 +31,16 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         'week' => ['creno.week', 'Week'],
         'day' => ['creno.day', 'Day'],
         'list' => ['creno.list', 'List'],
+        'planning' => ['creno.planning', 'Planning'],
         'noEvents' => ['creno.no_events', 'No events'],
         'allDay' => ['creno.all_day', 'All day'],
         // An application can translate them again: "Rooms", "Team"…
         'resources' => ['creno.resources', 'Resources'],
         'allResources' => ['creno.resources.all', 'All'],
         'noResource' => ['creno.resources.none', 'No resource'],
+        // Planning view: the events without a resource, and the ones whose resource is not in the list
+        'unassigned' => ['creno.resources.unassigned', 'Unassigned'],
+        'otherResources' => ['creno.resources.other', 'Other resources'],
         // {count} is replaced by JavaScript, which knows the number of hidden events
         'moreOne' => ['creno.more.one', '+{count} more'],
         'moreOther' => ['creno.more.other', '+{count} more'],
@@ -80,7 +84,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
      * @param string|null                     $frame      id of the Turbo Frame where the events and the creation form are opened, which
      *                                                    may be in a <dialog>; null = whole page
      * @param array<string>|null              $views
-     * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns; null = none
+     * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns and rows; null = none
      * @param string|null                     $refreshUrl URL of a Mercure hub, given by mercure(): the events are loaded again after
      *                                                    each update; null = no real time
      */
@@ -111,6 +115,9 @@ final class CrenoRuntime implements RuntimeExtensionInterface
             $snap ?? $this->config['snap'],
             $defaultDuration ?? $this->config['default_duration'],
         );
+        if (null === $resources && \in_array('planning', $options->views, true)) {
+            throw new \InvalidArgumentException('The "planning" view shows one row for each resource: give the "resources" option, or remove "planning" from the "views" of this calendar.');
+        }
         $labels = $this->labels();
 
         return $this->twig->render('@Creno/calendar.html.twig', [
@@ -133,7 +140,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
     /**
      * @param iterable<mixed> $resources
      *
-     * @return list<array{id: string, title: string, color?: string}>
+     * @return list<array{id: string, title: string, description?: string, color?: string}>
      */
     private static function resources(iterable $resources): array
     {

@@ -1,8 +1,8 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { isDate, parse, viewRows } from '../src/dates.js';
-import { isLong, layoutColumns, layoutRows } from '../src/layout.js';
+import { formatDate, isDate, parse, viewRows } from '../src/dates.js';
+import { isLong, lastWorkingDay, layoutColumns, layoutPlanning, layoutRows } from '../src/layout.js';
 
 const event = (id, start, end) => Object.freeze({ id, start: parse(start), end: parse(end), allDay: isDate(start) });
 /** Event of Thursday 24 December 2026. */
@@ -188,6 +188,36 @@ describe('layoutColumns', () => {
                 }
             }
         }
+    });
+});
+
+describe('lastWorkingDay', () => {
+    it.each([
+        ['a day of work', '2026-12-24T08:00:00', '2026-12-24T16:00:00', '2026-12-24'],
+        ['four days', '2026-12-21T08:00:00', '2026-12-24T16:00:00', '2026-12-24'],
+        ['a night', '2026-12-24T21:00:00', '2026-12-25T05:00:00', '2026-12-24'],
+        ['three nights', '2026-12-21T21:00:00', '2026-12-24T05:00:00', '2026-12-23'],
+        ['until midnight', '2026-12-24T16:00:00', '2026-12-25T00:00:00', '2026-12-24'],
+        ['from midnight to midnight', '2026-12-24T00:00:00', '2026-12-25T00:00:00', '2026-12-24'],
+        ['24 hours', '2026-12-24T09:00:00', '2026-12-25T09:00:00', '2026-12-24'],
+        ['no duration', '2026-12-24T09:00:00', '2026-12-24T09:00:00', '2026-12-24'],
+        ['no duration at midnight', '2026-12-24T00:00:00', '2026-12-24T00:00:00', '2026-12-24'],
+    ])('%s', (_, start, end, expected) => {
+        expect(formatDate(lastWorkingDay(event('a', start, end)))).toBe(expected);
+    });
+});
+
+describe('layoutPlanning', () => {
+    it('gives the events back as they were', () => {
+        const events = [event('night', '2026-12-24T21:00:00', '2026-12-25T05:00:00'), event('holiday', '2026-12-24', '2026-12-26')];
+        const { segments } = layoutPlanning(events, week);
+
+        expect(rowsOf({ segments })).toEqual(['holiday 0 3+2', 'night 1 3+1']);
+        expect(segments.map((segment) => segment.event)).toEqual([events[1], events[0]]);
+    });
+
+    it('ignores a night that ends on the first morning', () => {
+        expect(layoutPlanning([event('night', '2026-12-20T21:00:00', '2026-12-21T05:00:00')], week).segments).toEqual([]);
     });
 });
 

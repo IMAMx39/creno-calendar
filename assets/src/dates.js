@@ -6,7 +6,7 @@
  * Never use the local methods of Date (getDay(), getHours()…), only the UTC ones.
  *
  * @typedef {number} WallTime milliseconds
- * @typedef {'month'|'week'|'day'|'list'} View
+ * @typedef {'month'|'week'|'day'|'list'|'planning'} View
  * @typedef {{ firstDay?: number, weekends?: boolean }} WeekOptions firstDay: 1 = Monday, 7 = Sunday
  */
 
@@ -158,8 +158,8 @@ export function snap(time, minutes) {
 }
 
 /**
- * Days shown by a view, one array per row: 4 to 6 weeks for a month, a single row for a week, a day or a list. The list has
- * the days of the month, without the ones of the months around it.
+ * Days shown by a view, one array per row: 4 to 6 weeks for a month, a single row for the others. The list has the days of
+ * the month, without the ones of the months around it; the planning has the days of the week.
  *
  * @param {View} view
  * @param {WallTime} time any time of the period
@@ -174,7 +174,7 @@ export function viewRows(view, time, { firstDay = 1, weekends = true } = {}) {
     /** @param {WallTime} start */
     const week = (start) => Array.from({ length: 7 }, (_, index) => addDays(start, index))
         .filter((day) => weekends || !isWeekend(day));
-    if (view === 'week') {
+    if (view === 'week' || view === 'planning') {
         return [week(startOfWeek(time, firstDay))];
     }
 
@@ -223,7 +223,7 @@ export function navigate(view, time, direction, { weekends = true } = {}) {
     if (view === 'month' || view === 'list') {
         return addMonths(time, direction);
     }
-    if (view === 'week') {
+    if (view === 'week' || view === 'planning') {
         return addDays(time, 7 * direction);
     }
 

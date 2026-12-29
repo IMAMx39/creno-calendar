@@ -14,6 +14,7 @@ namespace Imamx95\Creno\Calendar;
 final class CalendarResource
 {
     private ?string $color = null;
+    private ?string $description = null;
 
     private function __construct(
         private readonly string $id,
@@ -46,12 +47,25 @@ final class CalendarResource
     }
 
     /**
+     * Shown under the title in the planning view, such as the job of a person.
+     */
+    public function description(?string $description): self
+    {
+        $clone = clone $this;
+        $clone->description = null === $description || '' === trim($description) ? null : $description;
+
+        return $clone;
+    }
+
+    /**
      * @internal
      *
-     * @return array{id: string, title: string, color?: string}
+     * @return array{id: string, title: string, description?: string, color?: string}
      */
     public function toArray(): array
     {
-        return ['id' => $this->id, 'title' => $this->title] + (null === $this->color ? [] : ['color' => $this->color]);
+        return ['id' => $this->id, 'title' => $this->title]
+            + (null === $this->description ? [] : ['description' => $this->description])
+            + (null === $this->color ? [] : ['color' => $this->color]);
     }
 }

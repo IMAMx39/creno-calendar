@@ -1,4 +1,4 @@
-import { DAY, MINUTE } from './dates.js';
+import { DAY, MINUTE, startOfDay } from './dates.js';
 
 /**
  * Places the events, without displaying anything: pure functions, which never change the events.
@@ -138,6 +138,39 @@ export function layoutList(events, days) {
     return days
         .map((day) => ({ day, segments: sorted.filter((event) => isOnDay(event, day)).map((event) => ({ event, ...edges(event, day, day) })) }))
         .filter(({ segments }) => segments.length > 0);
+}
+
+/**
+ * Row of a resource in the planning view: whole days, whatever the hours.
+ *
+ * An event from Monday 8:00 to Thursday 16:00 is a mission of four days. A night from 21:00 to 5:00 is only on the day when
+ * it starts, and three nights take three days.
+ *
+ * @param {CalendarEvent[]} events
+ * @param {WallTime[]} days
+ * @returns {{ segments: RowSegment[] }}
+ */
+export function layoutPlanning(events, days) {
+    /** @type {Map<CalendarEvent, CalendarEvent>} */
+    const sources = new Map(events.map((event) => [event.allDay ? event : { ...event, end: lastWorkingDay(event) + DAY }, event]));
+
+    return {
+        segments: layoutRows([...sources.keys()], days).segments
+            .map((segment) => ({ ...segment, event: /** @type {CalendarEvent} */ (sources.get(segment.event)) })),
+    };
+}
+
+/**
+ * Last day of an event with a time. When it ends at the same hour as it starts, or earlier, the end belongs to the day before.
+ *
+ * @param {CalendarEvent} event
+ * @returns {WallTime}
+ */
+export function lastWorkingDay({ start, end }) {
+    const first = startOfDay(start);
+    const last = startOfDay(end);
+
+    return Math.max(first, end - last <= start - first ? last - DAY : last);
 }
 
 /**

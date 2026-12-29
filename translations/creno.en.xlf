@@ -34,6 +34,10 @@
                 <source>creno.list</source>
                 <target>List</target>
             </trans-unit>
+            <trans-unit id="creno.planning">
+                <source>creno.planning</source>
+                <target>Planning</target>
+            </trans-unit>
             <trans-unit id="creno.no_events">
                 <source>creno.no_events</source>
                 <target>No events</target>
@@ -53,6 +57,14 @@
             <trans-unit id="creno.resources.none">
                 <source>creno.resources.none</source>
                 <target>No resource</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.unassigned">
+                <source>creno.resources.unassigned</source>
+                <target>Unassigned</target>
+            </trans-unit>
+            <trans-unit id="creno.resources.other">
+                <source>creno.resources.other</source>
+                <target>Other resources</target>
             </trans-unit>
             <trans-unit id="creno.more.one">
                 <source>creno.more.one</source>

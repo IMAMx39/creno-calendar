@@ -2,6 +2,15 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## Unreleased
+
+### Added
+
+- A planning view for staff: one row for each resource and one column for each day of the week, with the events that nobody has
+  yet at the top. A night stays on the day when it starts. It is not offered by default, and needs the `resources` option:
+  `views: [week, planning]`. The events can be opened there, but not moved.
+- `CalendarResource::description()`: a second line under the name in this view, such as a job.
+
 ## 0.4.0 — 2026-12-28
 
 To update: `composer require imamx95/creno-calendar:^0.4`, then `php bin/console cache:clear`.
