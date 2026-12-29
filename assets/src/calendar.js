@@ -4,8 +4,9 @@ import { DragGesture } from './drag.js';
 import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
 import { mergeLabels, moreLabel } from './labels.js';
-import { isLong, layoutColumns, layoutList, layoutRows } from './layout.js';
+import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutRows } from './layout.js';
 import { movePeriod, nextPeriod, resizePeriod, selectPeriod, seriesPeriod, stepPeriod } from './move.js';
+import { planningView } from './planning.js';
 import { SeriesDialog } from './series.js';
 
 /**
@@ -29,6 +30,7 @@ import { SeriesDialog } from './series.js';
  * @typedef {object} ResourceData room, person, vehicle… sent by PHP, see CalendarResource
  * @property {string} id
  * @property {string} title
+ * @property {string} [description] second line of its name in the planning view: a job, a number of seats…
  * @property {string} [color] for its events that do not have their own
  *
  * @typedef {import('./layout.js').CalendarEvent & Omit<EventData, 'start'|'end'>} DisplayedEvent
@@ -43,7 +45,7 @@ import { SeriesDialog } from './series.js';
  * @property {number} [snap] step of the moves, in minutes
  * @property {number} [defaultDuration] duration in minutes of a slot chosen with a click, and of an all-day event dropped
  *     at a time
- * @property {ResourceData[]|null} [resources] the day view has one column for each
+ * @property {ResourceData[]|null} [resources] the day view has one column for each, and the planning view one row
  * @property {string[]} [hiddenResources] ids of the resources that the user has hidden
  * @property {string} [timezone] time zone of the calendar, for the current time
  * @property {string} [locale] language of the dates
@@ -106,7 +108,7 @@ const DRAG_CLASSES = {
 const SCROLL_MARGIN = 12;
 
 /**
- * Month, week, day and list calendar, without dependencies. Knows nothing about Stimulus or Symfony.
+ * Month, week, day, list and planning calendar, without dependencies. Knows nothing about Stimulus or Symfony.
  */
 export class Calendar {
     /** @type {DisplayedEvent[]} */
@@ -394,6 +396,7 @@ export class Calendar {
             week: () => formats.period.formatRange(rows[0][0], rows[0][rows[0].length - 1]),
             day: () => formats.day.format(rows[0][0]),
             list: () => formats.month.format(this.time),
+            planning: () => formats.period.formatRange(rows[0][0], rows[0][rows[0].length - 1]),
         }[view]();
         for (const [name, element] of this.viewButtons) {
             element.setAttribute('aria-pressed', String(name === view));
@@ -407,6 +410,9 @@ export class Calendar {
         } else if (view === 'list') {
             this.#scroller = null;
             this.#renderList(rows[0], samePeriod);
+        } else if (view === 'planning') {
+            this.#scroller = null;
+            this.#renderPlanning(rows[0], samePeriod);
         } else {
             this.#renderTimeView(rows[0], samePeriod);
         }
@@ -525,6 +531,76 @@ export class Calendar {
     }
 
     /**
+     * Planning view: one row for each resource. The events cannot be moved there yet.
+     *
+     * @param {WallTime[]} days
+     * @param {boolean} samePeriod
+     */
+    #renderPlanning(days, samePeriod) {
+        const { formats } = this;
+        const previous = this.body.querySelector('.creno-scroller--planning');
+        // From one week to the next, the same people stay on the screen
+        const position = previous && { top: previous.scrollTop, left: previous.scrollLeft };
+        const planning = planningView({
+            days,
+            today: this.today,
+            events: this.#shownEvents(),
+            resources: this.#resources,
+            hidden: this.#hiddenResources,
+            labels: this.labels,
+            dayName: (day) => this.#weekDayName(day),
+            eventElement: (segment) => this.#planningEvent(segment),
+        });
+        const scroller = h(
+            'div',
+            { class: 'creno-scroller creno-scroller--planning', 'data-creno-key': 'scroller', tabindex: 0, role: 'group', 'aria-label': this.title.textContent },
+            planning,
+        );
+        this.body.replaceChildren(scroller);
+
+        // The scrollbar of the events to assign must not shift their days
+        const open = /** @type {HTMLElement} */ (scroller.querySelector('.creno-planning__row--open > .creno-planning__days'));
+        open.style.setProperty('--creno-scrollbar', `${open.offsetWidth - open.clientWidth}px`);
+        const heads = /** @type {HTMLElement[]} */ ([...scroller.querySelectorAll('.creno-head')]);
+        const today = Math.max(0, days.indexOf(this.today));
+        scroller.scrollTop = position?.top ?? 0;
+        scroller.scrollLeft = (samePeriod ? position?.left : undefined) ?? heads[today].offsetLeft - heads[0].offsetLeft;
+    }
+
+    /** @param {import('./layout.js').RowSegment} segment */
+    #planningEvent(segment) {
+        const { event, row, column, span, isStart, isEnd } = segment;
+
+        return this.#event(segment, false, {
+            class: classes('creno-event', {
+                'creno-event--continues-before': !isStart,
+                'creno-event--continues-after': !isEnd,
+            }),
+            style: { 'grid-column': `${column + 1} / span ${span}`, 'grid-row': row + 1 },
+        }, [
+            eventTitle(event),
+            ' ',
+            h('span', { class: 'creno-event__time', text: event.allDay ? this.labels.allDay : this.#dailyHours(event) }),
+            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
+        ]);
+    }
+
+    /**
+     * Hours of each day of an event: "8:00 – 16:00" for a mission of four days, "21:00 – 5:00" for a night.
+     *
+     * @param {DisplayedEvent} event
+     */
+    #dailyHours(event) {
+        const { time } = this.formats;
+        const end = event.end - lastWorkingDay(event) + startOfDay(event.start);
+
+        // The end of a night is on another day: formatRange() would add the dates
+        return startOfDay(end) === startOfDay(event.start)
+            ? time.formatRange(event.start, end)
+            : `${time.format(event.start)} – ${time.format(end)}`;
+    }
+
+    /**
      * Week and day views.
      *
      * @param {WallTime[]} days
@@ -566,10 +642,7 @@ export class Calendar {
             : days.map((day) => h(
                 'div',
                 { class: classes('creno-head', { 'creno-day--today': day === this.today }) },
-                this.#dayName(day, [
-                    h('span', { class: 'creno-head__weekday', text: formats.weekday.format(day) }),
-                    h('span', { class: 'creno-day__number', text: formats.number.format(new Date(day).getUTCDate()) }),
-                ]),
+                this.#weekDayName(day),
             ));
         const scroller = h(
             'div',
@@ -635,6 +708,20 @@ export class Calendar {
         }
 
         return columns.length === 0 ? [{ day }] : columns;
+    }
+
+    /**
+     * Name of a day above its column.
+     *
+     * @param {WallTime} day
+     */
+    #weekDayName(day) {
+        const { formats } = this;
+
+        return this.#dayName(day, [
+            h('span', { class: 'creno-head__weekday', text: formats.weekday.format(day) }),
+            h('span', { class: 'creno-day__number', text: formats.number.format(new Date(day).getUTCDate()) }),
+        ]);
     }
 
     /** @param {ResourceData|null} resource */
@@ -859,7 +946,7 @@ export class Calendar {
 
     /** @param {DisplayedEvent} event */
     #canMove(event) {
-        return this.view !== 'list' && Boolean(event.moveUrl) && this.options.onChange !== undefined;
+        return this.view !== 'list' && this.view !== 'planning' && Boolean(event.moveUrl) && this.options.onChange !== undefined;
     }
 
     #cancelDrag() {

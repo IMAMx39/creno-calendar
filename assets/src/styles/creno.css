@@ -1,5 +1,5 @@
 /*
- * Creno: month, week, day and list calendar.
+ * Creno: month, week, day, list and planning calendar.
  * Customization: override the --creno-* variables on :root or on a parent element. The :where() below let the application
  * win, whatever the order of the style sheets.
  * The font is the one of the page, unless --creno-font is defined.
@@ -19,7 +19,7 @@
     --creno-danger: #dc2626;
     /* Share of the color of an event in its background: light enough for the text to stay readable */
     --creno-event-tint: 16%;
-    /* Week, day and list views: height of the frame that scrolls, and of an hour */
+    /* Week, day, list and planning views: height of the frame that scrolls, and of an hour */
     --creno-height: 680px;
     --creno-hour-height: 52px;
 }
@@ -578,6 +578,71 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
 .creno-list .creno-event__time { min-width: 140px; }
 .creno-list__empty { margin: 0; padding: 40px 16px; color: var(--creno-muted); text-align: center; }
 
+/* ---------- Planning ---------- */
+
+.creno-planning {
+    --creno-side: 176px;
+    --creno-day-width: 120px;
+    min-width: calc(var(--creno-side) + var(--creno-columns) * var(--creno-day-width));
+}
+.creno-planning__top,
+.creno-planning__row {
+    display: grid;
+    grid-template-columns: var(--creno-side) minmax(0, 1fr);
+}
+/* The names of the days and the events to assign stay visible under the pointer, whatever the row */
+.creno-planning__top { position: sticky; top: 0; z-index: 4; background: var(--creno-surface); box-shadow: 0 1px var(--creno-border); }
+.creno-planning__row { border-top: 1px solid var(--creno-border); background: var(--creno-surface); }
+.creno-planning__row--open { grid-column: 1 / -1; }
+.creno-planning__top + .creno-planning__row { border-top-color: transparent; }
+/* The names stay visible when the week scrolls sideways */
+.creno-planning__side {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 10px;
+    border-inline-end: 1px solid var(--creno-border);
+    background: var(--creno-surface);
+}
+.creno-planning__side > .creno-dot { margin-top: 5px; }
+.creno-planning__name { min-width: 0; }
+.creno-planning__name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creno-planning__title { font-weight: 550; }
+.creno-planning__description { color: var(--creno-muted); font-size: 12.5px; }
+.creno-planning__row--open .creno-planning__title { color: var(--creno-accent); font-weight: 650; }
+.creno-planning__days {
+    display: grid;
+    grid-template-columns: repeat(var(--creno-columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--creno-lines), auto);
+    align-items: start;
+    min-height: 56px;
+}
+.creno-planning__row--open > .creno-planning__days { max-height: calc(var(--creno-height) * 0.35); overflow: hidden auto; scrollbar-width: thin; background: var(--creno-subtle); }
+.creno-planning__row--open > .creno-planning__days > * { margin-inline-end: 0; }
+.creno-planning__day { grid-row: 1 / -1; align-self: stretch; }
+.creno-planning__day + .creno-planning__day { border-inline-start: 1px solid var(--creno-border); }
+.creno-planning__day--weekend { background: color-mix(in srgb, var(--creno-text) 3%, transparent); }
+.creno-planning__day.creno-day--today { background: color-mix(in srgb, var(--creno-accent) 5%, transparent); }
+/* "clip" and not "hidden", which would hold the texts back */
+.creno-planning .creno-event { margin: 3px 4px; padding: 4px 8px; line-height: 1.35; overflow: clip; }
+/* When the week scrolls sideways, the texts of a long event stay next to the names */
+.creno-planning .creno-event > :is(.creno-event__title, .creno-event__time, .creno-event__description) {
+    position: sticky;
+    inset-inline-start: calc(var(--creno-side) + 8px);
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.creno-planning .creno-event--continues-before { margin-inline-start: 0; }
+.creno-planning .creno-event--continues-after { margin-inline-end: 0; }
+/* A dashed line, and not only its place: nobody has this event yet */
+.creno-planning__row--open .creno-event { outline: 1px dashed var(--creno-event-color); outline-offset: -1px; }
+
 /* ---------- Small calendar ---------- */
 
 @container creno (max-width: 640px) {
@@ -621,6 +686,10 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     .creno-time { --creno-side: 48px; }
     .creno-time--week { --creno-day-width: 104px; }
     .creno-time--resources { --creno-day-width: 120px; }
+
+    .creno-planning { --creno-side: 104px; --creno-day-width: 112px; }
+    .creno-planning__side { padding-inline: 8px; }
+    .creno-planning__name > .creno-planning__title { white-space: normal; overflow-wrap: anywhere; }
 
     /* List: the name of the day above its number, the time above the title */
     .creno-list__day { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 10px 8px; }

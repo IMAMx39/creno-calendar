@@ -104,11 +104,14 @@ final class TwigTest extends TestCase
                 'week' => 'Week',
                 'day' => 'Day',
                 'list' => 'List',
+                'planning' => 'Planning',
                 'noEvents' => 'No events',
                 'allDay' => 'All day',
                 'resources' => 'Resources',
                 'allResources' => 'All',
                 'noResource' => 'No resource',
+                'unassigned' => 'Unassigned',
+                'otherResources' => 'Other resources',
                 'moreOne' => '+{count} more',
                 'moreOther' => '+{count} more',
                 'new' => 'New',
@@ -179,15 +182,17 @@ final class TwigTest extends TestCase
         $container = $this->boot();
         $template = "{{ creno_calendar('/e', resources: rooms) }}";
         $rooms = (static function (): iterable {
-            yield 'a' => CalendarResource::create(7, 'Atlas')->color('green');
+            yield 'a' => CalendarResource::create(7, 'Atlas')->color('green')->description('12 seats');
             yield 'b' => CalendarResource::create('cobalt', '</script> Cobalt');
         })();
 
         self::assertSame(
-            [['id' => '7', 'title' => 'Atlas', 'color' => 'green'], ['id' => 'cobalt', 'title' => '</script> Cobalt']],
+            [['id' => '7', 'title' => 'Atlas', 'description' => '12 seats', 'color' => 'green'], ['id' => 'cobalt', 'title' => '</script> Cobalt']],
             self::options(self::render($container, $template, ['rooms' => $rooms]))['resources'],
         );
         self::assertSame([], self::options(self::render($container, $template, ['rooms' => []]))['resources']);
+        // An agency can open its planning before it has anyone
+        self::assertSame('planning', self::options(self::render($container, "{{ creno_calendar('/e', views: ['planning'], view: 'planning', resources: []) }}"))['view']);
     }
 
     /**
@@ -288,10 +293,11 @@ final class TwigTest extends TestCase
         yield 'list not offered' => ["'/e', view: 'list'", 'The "view" option is "list", but "views" only contains "month", "week", "day".'];
         yield 'unknown option' => ["'/e', colour: 'red'", 'Unknown argument "colour"'];
         yield 'time zone' => ["'/e', timezone: 'UTC'", 'Unknown argument "timezone"'];
-        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day", "list".'];
+        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day", "list", "planning".'];
         yield 'view not offered' => ["'/e', views: ['week']", 'The "view" option is "month", but "views" only contains "week".'];
-        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day", "list".'];
+        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day", "list", "planning".'];
         yield 'unknown view in the list' => ["'/e', views: ['month', 3]", 'Unknown view 3 in the "views" option.'];
+        yield 'planning without resources' => ["'/e', view: 'week', views: ['week', 'planning']", 'The "planning" view shows one row for each resource: give the "resources" option'];
         yield 'view listed twice' => ["'/e', views: ['month', 'month']", 'only be listed once'];
         yield 'frame with a space' => ["'/e', frame: 'my frame'", 'The "frame" option must be the id of a Turbo Frame, "my frame" given.'];
         yield 'empty frame' => ["'/e', frame: ''", 'The "frame" option must be the id of a Turbo Frame'];

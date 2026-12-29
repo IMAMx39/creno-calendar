@@ -100,6 +100,7 @@ final class Kernel extends BaseKernel
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(E2EController::class)->public()->tag('controller.service_arguments');
         $services->set(RoomController::class)->public()->tag('controller.service_arguments');
+        $services->set(StaffController::class)->public()->tag('controller.service_arguments');
         $services->set(MeetingController::class)->public()->tag('controller.service_arguments');
         $services->set(Counter::class);
     }
@@ -108,6 +109,7 @@ final class Kernel extends BaseKernel
     {
         $routes->import(E2EController::class, 'attribute');
         $routes->import(RoomController::class, 'attribute');
+        $routes->import(StaffController::class, 'attribute');
         $routes->import(MeetingController::class, 'attribute');
         $routes->import('@LiveComponentBundle/config/routes.php')->prefix('/_components');
     }
