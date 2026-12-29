@@ -5,6 +5,9 @@ import { FrameDialog } from '../frame.js';
 import { LiveUpdates } from '../live.js';
 import { loadEvents, saveChange, withPeriod } from '../requests.js';
 
+/** Longest time in milliseconds to wait for the style sheet of the theme. */
+const THEME_TIMEOUT = 3000;
+
 /**
  * Set by {{ creno_calendar() }}: draws the calendar, loads its events, saves their moves and opens the pages of the
  * application.
@@ -24,6 +27,26 @@ export default class extends Controller {
     connect() {
         this.connection = new AbortController();
         const { signal } = this.connection;
+        // Unlike the browser, Turbo shows the page before this style sheet is loaded: the default look would be seen first, and
+        // the calendar would open at another hour, because the theme can change the height of the hours
+        const theme = this.element.previousElementSibling;
+        if (theme instanceof HTMLLinkElement && theme.rel === 'stylesheet' && theme.sheet === null) {
+            const ready = () => {
+                clearTimeout(this.themeTimer);
+                if (!signal.aborted && !this.calendar) {
+                    this.open(signal);
+                }
+            };
+            theme.addEventListener('load', ready, { signal });
+            theme.addEventListener('error', ready, { signal });
+            this.themeTimer = setTimeout(ready, THEME_TIMEOUT);
+        } else {
+            this.open(signal);
+        }
+    }
+
+    /** @param {AbortSignal} signal */
+    open(signal) {
         window.addEventListener('creno:refresh', () => this.load(), { signal });
         document.addEventListener('turbo:submit-end', (event) => this.afterSubmit(event), { signal });
         this.element.addEventListener('turbo:before-morph-element', (event) => this.beforeMorph(event), { signal });
@@ -34,6 +57,7 @@ export default class extends Controller {
 
     /** Leaves an empty element: Turbo may put it in its cache. */
     disconnect() {
+        clearTimeout(this.themeTimer);
         this.connection.abort();
         this.stop();
     }

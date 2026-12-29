@@ -15,6 +15,8 @@ To update: `composer update imamx95/creno-calendar`. **Recommended for every app
 ### Fixed
 
 - A rule without any date, such as February 30 with a large `INTERVAL`, no longer causes an error: it shows nothing.
+- With the `theme` option, a calendar reached by a Turbo link could show the default look for a moment, and open lower than
+  `scroll_time`, with the first events hidden. It now waits for the style sheet of the theme.
 
 ## 0.6.0 — 2026-12-29
 
