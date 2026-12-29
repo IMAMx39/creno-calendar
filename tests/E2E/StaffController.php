@@ -7,6 +7,7 @@ namespace Imamx95\Creno\Tests\E2E;
 use Imamx95\Creno\Calendar\CalendarRange;
 use Imamx95\Creno\Calendar\CalendarResource;
 use Imamx95\Creno\Calendar\Event;
+use Imamx95\Creno\Calendar\EventChange;
 use Imamx95\Creno\Controller\CalendarTrait;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,24 +43,47 @@ final class StaffController extends AbstractController
     #[Route('/staff/events', name: 'staff_events', methods: ['GET'])]
     public function events(Request $request, CalendarRange $range): Response
     {
-        // PHP is in UTC and the calendar in Paris: 7:00 is shown as 8:00
-        $at = static fn (string $time): \DateTimeImmutable => new \DateTimeImmutable('2026-12-'.$time);
-        $events = [
-            Event::create('meeting', 'Meeting', $at('21 07:00'), $at('24 15:00'))->description('Logis Nord')->resource(1),
-            Event::create('night', 'Night shift', $at('22 20:00'), $at('23 04:00'))->description('City hospital')->resource(3),
-            Event::create('morning', 'Inventory', $at('23 07:00'), $at('23 11:00'))->description('Logis Nord')->resource(2),
-            Event::create('evening', 'Loading', $at('23 16:00'), $at('23 19:00'))->description('Port terminal')->resource(2),
-            Event::allDay('holiday', 'Holiday', $at('24'), $at('29'))->resource(4),
-            Event::create('open', 'Forklift driver needed', $at('24 07:00'), $at('24 15:00'))->description('Logis Nord')->color('#dc2626'),
-            Event::create('former', 'Old mission', $at('21 07:00'), $at('21 15:00'))->resource(999),
+        // PHP is in UTC and the calendar in Paris: 7:00 is shown as 8:00. Title, person, start, end, description
+        $missions = [
+            'meeting' => ['Meeting', 1, '21 07:00', '24 15:00', 'Logis Nord'],
+            'night' => ['Night shift', 3, '22 20:00', '23 04:00', 'City hospital'],
+            'morning' => ['Inventory', 2, '23 07:00', '23 11:00', 'Logis Nord'],
+            'evening' => ['Loading', 2, '23 16:00', '23 19:00', 'Port terminal'],
+            'open' => ['Forklift driver needed', null, '24 07:00', '24 15:00', 'Logis Nord'],
+            'former' => ['Old mission', 999, '21 07:00', '21 15:00', null],
         ];
         // Seven missions a week for each of the others
         for ($id = 5; $id <= $request->query->getInt('count'); ++$id) {
             for ($day = 21; $day <= 27; ++$day) {
-                $events[] = Event::create("$id-$day", 'Order picking', $at("$day 07:00"), $at("$day 15:00"))->description('Logis Nord')->resource($id);
+                $missions["$id-$day"] = ['Order picking', $id, "$day 07:00", "$day 15:00", 'Logis Nord'];
             }
+        }
+        /** @var array<string, EventChange> $changes */
+        $changes = $request->getSession()->get('staff_changes', []);
+
+        $events = [Event::allDay('holiday', 'Holiday', new \DateTimeImmutable('2026-12-24'), new \DateTimeImmutable('2026-12-29'))->resource(4)];
+        foreach ($missions as $id => [$title, $person, $start, $end, $description]) {
+            $change = $changes[$id] ?? null;
+            $events[] = Event::create($id, $title, $change->start ?? new \DateTimeImmutable('2026-12-'.$start), $change->end ?? new \DateTimeImmutable('2026-12-'.$end))
+                ->description($description)
+                ->color(null === $person ? '#dc2626' : null)
+                ->resource(null === $change ? $person : $change->resource)
+                ->movable($this->generateUrl('staff_move', ['id' => $id]));
         }
 
         return $this->calendarEvents($events);
+    }
+
+    /** David is on holiday. */
+    #[Route('/staff/move/{id}', name: 'staff_move', methods: ['POST'])]
+    public function move(string $id, Request $request, EventChange $change): Response
+    {
+        if ('4' === $change->resource) {
+            return $this->rejectChange('David Moreau is on holiday.');
+        }
+        $session = $request->getSession();
+        $session->set('staff_changes', [$id => $change] + $session->get('staff_changes', []));
+
+        return $this->acceptChange();
     }
 }

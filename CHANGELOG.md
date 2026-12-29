@@ -8,7 +8,8 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 
 - A planning view for staff: one row for each resource and one column for each day of the week, with the events that nobody has
   yet at the top. A night stays on the day when it starts. It is not offered by default, and needs the `resources` option:
-  `views: [week, planning]`. The events can be opened there, but not moved.
+  `views: [week, planning]`. An event can go to another day, to another resource, or both, with the mouse, a finger or the
+  keyboard (Alt + arrows). It keeps its hours.
 - `CalendarResource::description()`: a second line under the name in this view, such as a job.
 
 ## 0.4.0 — 2026-12-28
