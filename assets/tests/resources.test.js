@@ -123,6 +123,35 @@ describe('columns', () => {
         }
     });
 
+    it('shows the resource with the title in the month and week views', () => {
+        const names = () => ['a', 'b', 'c', 'd'].map((id) => event(id).querySelector('.creno-event__resource')?.textContent);
+        const events = [at('a', '1'), at('b'), at('c', '9'), allDay('d', '2')];
+        create(events, { view: 'week' });
+        expect(names()).toEqual(['Atlas', undefined, undefined, 'Cobalt']);
+        expect(event('d').querySelector('.creno-event__title').textContent).toBe('Event d Cobalt');
+        calendar.show('day');
+        expect(all('.creno-event__resource')).toHaveLength(0);
+        calendar.show('month');
+        expect(all('.creno-week .creno-event__title').map(({ textContent }) => textContent)).toEqual(['Event d Cobalt', 'Event a Atlas', 'Event b']);
+
+        // With a planning, an event without a resource is to assign. One whose resource is unknown is not
+        create(events, { view: 'week', views: ['month', 'week', 'day', 'planning'] });
+        expect(names()).toEqual(['Atlas', 'Unassigned', undefined, 'Cobalt']);
+        expect(event('b').title).toContain('Unassigned');
+        calendar.show('month');
+        document.querySelector('.creno-more').click();
+        expect(all('dialog .creno-event').map((element) => element.querySelector('.creno-event__description')?.textContent)).toEqual(['Cobalt', 'Atlas', 'Unassigned', undefined]);
+        // The column already says it
+        calendar.show('day');
+        expect(event('b').title).not.toContain('Unassigned');
+    });
+
+    it('never reads the name of a resource as HTML', () => {
+        create([at('a', '1')], { view: 'week', resources: [{ id: '1', title: '<img src=x>' }] });
+        expect(event('a').querySelector('.creno-event__resource').textContent).toBe('<img src=x>');
+        expect(event('a').querySelector('img')).toBeNull();
+    });
+
     it('tells the resource to screen readers', () => {
         create([at('a', '1')]);
 

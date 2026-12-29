@@ -565,6 +565,7 @@ $booking->room = $room;
 > **Check this id.** It comes from the browser, and Creno does not know which rooms the user may book.
 
 - The events take the color of their resource, unless they have their own.
+- In the month and week views, the name of the resource follows the title of the event.
 - An event has one resource at most. A meeting in two rooms is two events.
 - The events without a resource are in a last column, shown only when there are some.
 - A “Resources” button shows or hides resources, in all the views. To name it “Rooms”, change the text
@@ -639,6 +640,7 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
 - With `create_url`, a click on an empty day, or a drag on several, opens the form with the person and the days. The event
   starts at `scroll_time` and lasts `default_duration`: with 480 minutes, from 8:00 to 16:00.
 - The names, the days and the “Unassigned” row stay visible when the calendar scrolls.
+- In the month, week and list views, the events that nobody has yet say “Unassigned”.
 - The events of a person who is not in `resources` are in an “Other resources” row, only when there are some.
 - To change these names, translate [`creno.resources.unassigned` and `creno.resources.other`](#translation).
 

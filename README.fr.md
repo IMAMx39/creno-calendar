@@ -572,6 +572,7 @@ $booking->room = $room;
 - Les événements prennent la couleur de leur ressource, sauf s'ils ont la leur.
 - Un événement a une seule ressource au plus. Une réunion dans deux salles, ce sont deux événements.
 - Les événements sans ressource sont dans une dernière colonne, affichée seulement s'il y en a.
+- Dans les vues mois et semaine, le nom de la ressource suit le titre de l'événement.
 - Un bouton « Ressources » montre ou cache des ressources, dans toutes les vues. Pour l'appeler « Salles », changez le texte
   [`creno.resources`](#traduction).
 - Avec beaucoup de ressources, le calendrier défile sur le côté. Les noms et les heures restent visibles.
@@ -645,6 +646,7 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
 - Avec `create_url`, un clic dans une case vide, ou un tracé sur plusieurs, ouvre le formulaire avec la personne et les jours.
   L'événement commence à `scroll_time` et dure `default_duration` : avec 480 minutes, de 8 h à 16 h.
 - Les noms, les jours et la ligne « À pourvoir » restent visibles quand le calendrier défile.
+- Dans les vues mois, semaine et liste, les événements sans personne indiquent « À pourvoir ».
 - Les événements d'une personne absente de `resources` sont dans une ligne « Autres ressources », seulement s'il y en a.
 - Pour changer ces noms, traduisez [`creno.resources.unassigned` et `creno.resources.other`](#traduction).
 

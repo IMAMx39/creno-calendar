@@ -101,6 +101,16 @@ test('an event opens in the dialog of the application', async ({ page }) => {
     await expect(page.locator('dialog[open]')).toContainText('Four');
 });
 
+test('keeps its look when the application has styles for its dialogs', async ({ page }) => {
+    await open(page);
+    await page.addStyleTag({ content: 'dialog:not(.other) { width: 900px; margin: auto; padding: 0; border: 0; background: red; } dialog:not(.other)::backdrop { background: red; }' });
+    await more(page).click();
+    await expect(dialog(page)).toHaveCSS('padding', '12px');
+    await expect(dialog(page)).toHaveCSS('width', '320px');
+    await expect(dialog(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    expect(await dialog(page).evaluate((element) => getComputedStyle(element, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+});
+
 test('leads to the day view', async ({ page }) => {
     await open(page);
     await more(page).click();

@@ -253,7 +253,8 @@
 /* ---------- Recurring events ---------- */
 
 /* The choices are full-width: some languages have long labels */
-.creno-dialog {
+/* .creno-calendar: an application often has its own styles for all its <dialog> */
+.creno-calendar .creno-dialog {
     box-sizing: border-box;
     width: min(340px, calc(100vw - 32px));
     margin: auto;
@@ -264,7 +265,7 @@
     color: var(--creno-text);
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.24);
 }
-.creno-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.creno-calendar .creno-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .creno-dialog__title { margin: 0 0 12px; color: inherit; font: inherit; font-size: 1.125em; font-weight: 600; }
 .creno-dialog p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .creno-dialog p > * { display: block; }
@@ -276,7 +277,7 @@
 /* ---------- All the events of a day of the month ---------- */
 
 /* Placed over its day by JavaScript */
-.creno-dialog--day {
+.creno-calendar .creno-dialog--day {
     inset: var(--creno-top, 8px) auto auto var(--creno-left, 8px);
     width: min(320px, calc(100vw - 16px));
     max-height: min(440px, calc(100dvh - 16px));
@@ -284,8 +285,8 @@
     padding: 12px;
     box-shadow: 0 8px 32px rgb(0 0 0 / 0.24);
 }
-.creno-dialog--day[open] { display: flex; flex-direction: column; gap: 10px; }
-.creno-dialog--day::backdrop { background: transparent; }
+.creno-calendar .creno-dialog--day[open] { display: flex; flex-direction: column; gap: 10px; }
+.creno-calendar .creno-dialog--day::backdrop { background: transparent; }
 .creno-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-start: 4px; }
 .creno-dialog__head .creno-dialog__title { margin: 0; font-size: 1.0625em; }
 .creno-dialog__head .creno-dialog__title::first-letter { text-transform: uppercase; }
@@ -308,7 +309,7 @@
 .creno-dialog--day .creno-event { gap: 0 8px; }
 .creno-dialog--day .creno-event__time { min-width: 100%; }
 @media (max-width: 640px) {
-    .creno-dialog--day {
+    .creno-calendar .creno-dialog--day {
         inset: auto 0 0;
         width: 100%;
         max-width: none;
@@ -318,7 +319,7 @@
         border-end-start-radius: 0;
         border-end-end-radius: 0;
     }
-    .creno-dialog--day::backdrop { background: rgb(0 0 0 / 0.4); }
+    .creno-calendar .creno-dialog--day::backdrop { background: rgb(0 0 0 / 0.4); }
 }
 
 /* ---------- Days ---------- */
@@ -394,6 +395,7 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
 /* Darker than the other secondary texts: the background is colored */
 .creno-event :is(.creno-event__time, .creno-event__description) { color: color-mix(in srgb, var(--creno-text) 45%, var(--creno-muted)); }
 .creno-event__time { font-variant-numeric: tabular-nums; }
+.creno-event__title > .creno-event__resource { margin-inline-start: 4px; font-weight: 400; unicode-bidi: isolate; }
 .creno-event--continues-before { border-inline-start-width: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
 .creno-event--continues-after { border-start-end-radius: 0; border-end-end-radius: 0; }
 
@@ -585,6 +587,7 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
 .creno-event--short { padding-block: 2px; white-space: nowrap; }
 .creno-event--short > :is(.creno-event__title, .creno-event__time) { display: inline; }
 .creno-event--short > .creno-event__description { display: none; }
+.creno-event--short > .creno-event__resource { display: inline; }
 
 .creno-now {
     position: absolute;
