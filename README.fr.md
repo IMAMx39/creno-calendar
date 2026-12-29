@@ -481,6 +481,11 @@ Event::allDay('holidays', 'Vacances', $firstDay, $lastDay); // le dernier jour e
 - `description()`, `color()`, `url()` et `movable()` acceptent `null`, pratique pour une condition :
   `->movable($this->isGranted('EDIT', $booking) ? $url : null)`.
 
+Dans la vue mois, un jour montre ses premiers événements, puis « +2 autres ». Ce lien ouvre une petite fenêtre avec tous les
+événements du jour, sans quitter le mois :
+
+<img src="docs/images/day-window.png" alt="Vue mois avec une petite fenêtre sur le 10 décembre : ses cinq événements, avec leurs heures et leurs salles" width="640">
+
 ## Déplacer un événement
 
 Seuls les événements qui ont `movable()` se déplacent. Les nouvelles dates partent vers son adresse en POST, et
@@ -576,6 +581,7 @@ $booking->room = $room;
 - Un bouton « Ressources » montre ou cache des ressources, dans toutes les vues. Pour l'appeler « Salles », changez le texte
   [`creno.resources`](#traduction).
 - Avec beaucoup de ressources, le calendrier défile sur le côté. Les noms et les heures restent visibles.
+- Une colonne s'élargit quand plusieurs de ses événements sont en même temps, pour que chacun reste lisible.
 
 ## Le planning du personnel
 
@@ -641,17 +647,29 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
 - **Une nuit reste au jour où elle commence.** Le dernier jour ne compte pas quand l'événement finit à la même heure qu'il
   commence, ou plus tôt : de 21 h à 5 h, c'est un jour. Pour la même raison, du lundi 14 h au mercredi 12 h est affiché sur deux
   jours.
-- Dans les vues semaine et jour, un événement de 24 heures ou plus est en haut, avec les journées entières. Pour des missions,
-  mettez [`daily_hours: true`](#configuration) : du lundi 8 h au jeudi 16 h, l'événement est dans la grille chaque jour de 8 h à
-  16 h, et la vue jour montre qui travaille à quelle heure. La vue liste et la fenêtre d'un jour du mois affichent les mêmes
-  heures. L'événement reste unique : déplacer un de ses jours, ou la fin de l'un d'eux, les change tous.
 - Tirez la fin d'un événement pour ajouter ou retirer des jours.
 - Avec `create_url`, un clic dans une case vide, ou un tracé sur plusieurs, ouvre le formulaire avec la personne et les jours.
   L'événement commence à `scroll_time` et dure `default_duration` : avec 480 minutes, de 8 h à 16 h.
 - Les noms, les jours et la ligne « À pourvoir » restent visibles quand le calendrier défile.
-- Dans les vues mois, semaine et liste, les événements sans personne indiquent « À pourvoir ».
+- Dans les autres vues aussi, les événements sans personne indiquent « À pourvoir ».
 - Les événements d'une personne absente de `resources` sont dans une ligne « Autres ressources », seulement s'il y en a.
 - Pour changer ces noms, traduisez [`creno.resources.unassigned` et `creno.resources.other`](#traduction).
+
+### Qui travaille à quelle heure
+
+![Vue jour d'une équipe : une colonne par personne, les missions à leurs heures, et deux missions à pourvoir côte à côte](docs/images/staff-day.png)
+
+La vue jour répond à cette question, avec une colonne par personne. Par défaut, un événement de 24 heures ou plus est en haut des
+vues semaine et jour, avec les journées entières. Pour des missions, mettez `daily_hours` : du lundi 8 h au jeudi 16 h,
+l'événement est dans la grille chaque jour de 8 h à 16 h.
+
+```twig
+{{ creno_calendar(events: path('missions'), views: ['planning', 'day'], view: 'planning', daily_hours: true, resources: workers) }}
+```
+
+- L'événement reste unique : déplacer un de ses jours, ou la fin de l'un d'eux, les change tous.
+- La vue liste et la fenêtre d'un jour du mois affichent les mêmes heures.
+- Pour tous les calendriers, mettez `daily_hours: true` dans la [configuration](#configuration).
 
 ## Les événements répétés
 
@@ -979,6 +997,7 @@ Ces valeurs s'appliquent aussi au mode sombre. Pour y mettre une autre couleur, 
 | `--creno-radius`, `--creno-button-radius` | Arrondis |
 | `--creno-event-tint` | Force de la couleur dans le fond des événements |
 | `--creno-height`, `--creno-hour-height` | Hauteur des vues semaine et jour, et d'une heure |
+| `--creno-event-width` | Largeur minimale des événements côte à côte dans la colonne d'une ressource |
 | `--creno-font` | Police, si ce n'est pas celle de la page |
 
 ### Thèmes
