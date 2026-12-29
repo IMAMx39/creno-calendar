@@ -1,8 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { button, event, loaded, preparePage } from './helpers.js';
+import { button, event, grab, loaded, preparePage } from './helpers.js';
+
+/** Dates and people sent to the server. */
+let changes;
 
 test.beforeEach(async ({ page }) => {
     await preparePage(page);
+    changes = [];
+    page.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (pathname.startsWith('/staff/move/')) {
+            const data = new URLSearchParams(request.postData());
+            changes.push(`${pathname.slice(12)} ${data.get('start')} ${data.get('end')} ${data.get('resource')}`);
+        }
+    });
 });
 
 async function open(page, query = '') {
@@ -12,6 +23,13 @@ async function open(page, query = '') {
 
 const row = (page, name) => page.getByRole('group', { name, exact: true });
 const scroller = (page) => page.locator('.creno-scroller--planning');
+/** Distance from the middle of an event to a day (from 0) of a person. */
+async function distance(page, name, person, day) {
+    const box = await event(page, name).boundingBox();
+    const target = await row(page, person).locator('.creno-planning__day').nth(day).boundingBox();
+
+    return { x: target.x + target.width / 2 - box.x - box.width / 2, y: target.y + target.height / 2 - box.y - box.height / 2 };
+}
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 test('each person has a row, and the events are under their days', async ({ page }) => {
@@ -55,6 +73,87 @@ test('with a hundred people, the names, the days and the events to assign stay v
     expect(await scroller(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(1000);
 });
 
+test('a mission goes to another person and another day, without moving the others', async ({ page }) => {
+    await open(page);
+    const before = await page.locator('.creno-planning__row').evaluateAll((rows) => rows.map((element) => element.offsetHeight));
+    await grab(event(page, 'Night shift'), await distance(page, 'Night shift', 'Awa Diallo', 5));
+    const preview = page.locator('.creno-event--preview');
+    await expect(row(page, 'Awa Diallo').locator('.creno-event--preview')).toHaveCount(1);
+    await expect(preview).toContainText('9:00 PM');
+    expect(await page.locator('.creno-planning__row').evaluateAll((rows) => rows.map((element) => element.offsetHeight))).toEqual(before);
+    await page.mouse.up();
+
+    await expect.poll(() => changes).toEqual(['night 2026-12-26T21:00:00 2026-12-27T05:00:00 1']);
+    await expect(page.locator('.creno-event--saving')).toHaveCount(0);
+    await page.reload();
+    await loaded(page);
+    await expect(row(page, 'Awa Diallo').locator('.creno-event')).toHaveText([/Meeting/, /Night shift/]);
+});
+
+test('an event to assign goes to a person', async ({ page }) => {
+    await open(page);
+    await grab(event(page, 'Forklift driver needed'), await distance(page, 'Forklift driver needed', 'Bruno Martin', 3));
+    await page.mouse.up();
+
+    await expect.poll(() => changes).toEqual(['open 2026-12-24T08:00:00 2026-12-24T16:00:00 2']);
+    await expect(row(page, 'Unassigned').locator('.creno-event')).toHaveCount(0);
+    await expect(row(page, 'Bruno Martin').locator('.creno-event')).toHaveCount(3);
+});
+
+test('a refused person puts the mission back', async ({ page }) => {
+    await open(page);
+    await grab(event(page, 'Inventory'), await distance(page, 'Inventory', 'David Moreau', 1));
+    await page.mouse.up();
+
+    await expect(page.getByRole('alert')).toContainText('David Moreau is on holiday.');
+    await expect(row(page, 'Bruno Martin').locator('.creno-event')).toHaveText([/Inventory/, /Loading/]);
+});
+
+test('Escape cancels, and a drop on the top does not take the mission from its person', async ({ page }) => {
+    await open(page);
+    await grab(event(page, 'Inventory'), { x: 0, y: 200 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.creno-event--preview')).toHaveCount(0);
+
+    await grab(event(page, 'Meeting'), { x: 0, y: -70 });
+    await expect(row(page, 'Awa Diallo').locator('.creno-event--preview')).toHaveCount(1);
+    await page.mouse.up();
+    expect(changes).toEqual([]);
+});
+
+test('a mission goes to a person outside of the screen', async ({ page }) => {
+    await open(page, '?count=30');
+    const frame = await scroller(page).boundingBox();
+    const box = await event(page, 'Inventory').boundingBox();
+    await page.mouse.move(box.x + 20, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 20, frame.y + frame.height - 6, { steps: 8 });
+    await expect.poll(() => scroller(page).evaluate(({ scrollTop, scrollHeight, clientHeight }) => scrollHeight - clientHeight - scrollTop), { timeout: 15_000 }).toBeLessThan(2);
+    await page.mouse.move(box.x + 20, frame.y + frame.height - 90);
+    await page.mouse.up();
+    await expect.poll(() => changes).toHaveLength(1);
+    expect(changes[0]).toMatch(/^morning 2026-12-23T08:00:00 2026-12-23T12:00:00 (29|30)$/);
+});
+
+test('the keyboard scrolls to the person', async ({ page }) => {
+    await open(page, '?count=30');
+    await event(page, 'Inventory').focus();
+    await page.keyboard.down('Alt');
+    for (let i = 0; i < 15; ++i) {
+        await page.keyboard.press('ArrowDown');
+    }
+    await expect(page.locator('.creno-event--preview')).toBeInViewport({ ratio: 0.9 });
+    for (let i = 0; i < 12; ++i) {
+        await page.keyboard.press('ArrowUp');
+    }
+    const top = await page.locator('.creno-planning__top').boundingBox();
+    expect((await page.locator('.creno-event--preview').boundingBox()).y).toBeGreaterThanOrEqual(top.y + top.height);
+    await page.keyboard.up('Alt');
+    await expect.poll(() => changes).toEqual(['morning 2026-12-23T08:00:00 2026-12-23T12:00:00 5']);
+    await expect(event(page, 'Inventory')).toBeFocused();
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 750 } });
 
@@ -87,5 +186,27 @@ test.describe('on a phone', () => {
         const side = await row(page, 'Awa Diallo').locator('.creno-planning__side').boundingBox();
         const today = await page.locator('.creno-head.creno-day--today').boundingBox();
         expect(Math.abs(side.x - today.x - today.width)).toBeLessThan(2);
+    });
+});
+
+test.describe('with a finger', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 750 } });
+
+    test('a long press moves a mission', async ({ page }) => {
+        await open(page);
+        const session = await page.context().newCDPSession(page);
+        const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+        const box = await event(page, 'Forklift driver needed').boundingBox();
+        const { y } = await distance(page, 'Forklift driver needed', 'Bruno Martin', 3);
+        const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await touch('touchStart', [from]);
+        await expect(page.locator('.creno-event--preview')).toBeVisible();
+        for (let i = 1; i <= 8; ++i) {
+            await touch('touchMove', [{ x: from.x, y: from.y + (y * i) / 8 }]);
+            await page.waitForTimeout(16);
+        }
+        await touch('touchEnd', []);
+
+        await expect.poll(() => changes).toEqual(['open 2026-12-24T08:00:00 2026-12-24T16:00:00 2']);
     });
 });

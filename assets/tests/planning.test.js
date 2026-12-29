@@ -153,12 +153,85 @@ it('never reads the texts as HTML', () => {
     expect(event('a').querySelector('.creno-event__description').textContent).toBe(html);
 });
 
-it('does not move the events', () => {
-    create([mission('a', '1', '21T08:00', '21T16:00')]);
-    event('a').focus();
-    event('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true }));
-    event('a').dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }));
+describe('keyboard', () => {
+    const press = (key, options = {}) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true, ...options }));
+    const release = () => document.activeElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true, cancelable: true }));
+    const status = () => document.querySelector('[role=status]').textContent;
+    const previews = () => all('.creno-event--preview').map((element) => `${element.closest('[role=group]').getAttribute('aria-label')} ${element.style.gridColumn}`);
+    const move = (id, ...keys) => {
+        event(id).focus();
+        keys.forEach((key) => press(key));
+    };
 
-    expect(changes).toEqual([]);
+    it('changes the person and the day, and keeps the hours', () => {
+        create([mission('a', '1', '21T08:00', '22T16:00')]);
+        move('a', 'ArrowDown');
+        expect(status()).toBe('Bruno');
+        press('ArrowRight');
+        expect(previews()).toEqual(['Bruno 2 / span 2']);
+        release();
+
+        expect(changes).toHaveLength(1);
+        expect(changes[0][1]).toEqual({ start: '2026-12-22T08:00:00', end: '2026-12-23T16:00:00', allDay: false, resource: '2' });
+        expect(rows().slice(1, 3)).toEqual(['Awa:', 'Bruno: a 2+2/1']);
+    });
+
+    it('assigns an event, but does not take the resource of another one', () => {
+        create([mission('open', null, '21T08:00', '21T16:00'), mission('a', '1', '21T08:00', '21T16:00')]);
+        move('open', 'ArrowDown', 'ArrowUp');
+        expect(status()).toBe('Unassigned');
+        expect(previews()).toEqual(['Unassigned 1 / span 1']);
+        press('ArrowDown');
+        release();
+        expect(changes.map(([{ id }, { resource }]) => [id, resource])).toEqual([['open', '1']]);
+
+        move('a', 'ArrowUp');
+        release();
+        expect(changes).toHaveLength(1);
+    });
+
+    it('gives a known resource to an event that had another one', () => {
+        create([mission('a', '99', '21T08:00', '21T16:00')]);
+        move('a', 'ArrowDown');
+        expect(previews()).toEqual(['Other resources 1 / span 1']);
+        press('ArrowUp');
+        release();
+        expect(changes[0][1].resource).toBe('3');
+    });
+
+    it('stays in the week, even for a night', () => {
+        create([mission('night', '1', '21T21:00', '22T05:00'), mission('sunday', '2', '27T21:00', '28T05:00')]);
+        move('night', 'ArrowLeft');
+        expect(previews()).toEqual(['Awa 1 / span 1']);
+        release();
+        move('sunday', 'ArrowRight');
+        release();
+        expect(changes).toEqual([]);
+    });
+
+    it('skips the hidden weekends and the hidden people', () => {
+        create([mission('a', '1', '24T08:00', '24T16:00')], { weekends: false, hiddenResources: ['2'] });
+        move('a', 'ArrowDown', 'ArrowRight', 'ArrowRight');
+        release();
+        expect(changes[0][1]).toMatchObject({ start: '2026-12-25T08:00:00', resource: '3' });
+    });
+
+    it('does not change the duration yet', () => {
+        create([mission('a', '1', '21T08:00', '21T16:00')]);
+        event('a').focus();
+        press('ArrowDown', { shiftKey: true });
+        press('ArrowRight', { shiftKey: true });
+        release();
+        expect(changes).toEqual([]);
+    });
+});
+
+it('goes back to its row when the change is refused', async () => {
+    create([mission('a', '1', '21T08:00', '21T16:00')], { onChange: () => Promise.reject(new Error('no')) });
+    event('a').focus();
+    event('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }));
+    document.activeElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }));
+    expect(rows()[2]).toBe('Bruno: a 1+1/1');
+    await new Promise((resolve) => { setTimeout(resolve); });
     expect(rows()[1]).toBe('Awa: a 1+1/1');
 });
