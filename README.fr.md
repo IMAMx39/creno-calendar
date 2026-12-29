@@ -9,7 +9,8 @@
 
 [English](README.md) · **Français**
 
-**Le calendrier fait pour Symfony : vues mois, semaine et jour, avec un glisser-déposer enregistré par vos contrôleurs.**
+**Le calendrier fait pour Symfony : vues mois, semaine et jour, planning du personnel, avec un glisser-déposer enregistré par
+vos contrôleurs.**
 
 Vous écrivez du PHP et du Twig. Pas de JavaScript, pas d'étape de build, pas de table à créer.
 
@@ -52,6 +53,7 @@ public function move(Booking $booking, EventChange $change): Response
 - [Déplacer un événement](#déplacer-un-événement)
 - [Créer et ouvrir un événement](#créer-et-ouvrir-un-événement)
 - [Salles, personnes, véhicules](#salles-personnes-véhicules)
+- [Le planning du personnel](#le-planning-du-personnel)
 - [Les événements répétés](#les-événements-répétés)
 - [Le temps réel](#le-temps-réel)
 - [iCalendar : Google Agenda, Outlook, Calendrier d'Apple](#icalendar--google-agenda-outlook-calendrier-dapple)
@@ -152,6 +154,7 @@ version plus récente du skill, relancez la même commande.
 - **Vos entités restent les vôtres.** Aucune table, aucune interface, aucun formulaire et aucun système de droits imposés.
   Doctrine est facultatif.
 - **Une colonne par salle ou par personne**, gratuitement. Changer un événement de colonne change sa salle.
+- **Un planning du personnel** : une ligne par personne, une colonne par jour, et en haut les missions que personne n'a encore.
 - **Des événements répétés**, avec les règles d'iCalendar. Un déplacement demande : cet événement seulement, ou toute la
   série ?
 - **Des dates fiables.** Le fuseau du navigateur ne change jamais un événement. Les changements d'heure et les journées
@@ -167,7 +170,7 @@ version plus récente du skill, relancez la même commande.
 | Vos données | Tout objet, converti en `Event` | Tout objet, converti en `Event` | Son entité Doctrine, ou la vôtre avec son interface | Flux JSON ou iCal |
 | Doctrine | Facultatif | Facultatif | Obligatoire | Pas nécessaire |
 | Formulaires, droits et EasyAdmin prêts à l'emploi | Non, c'est le rôle de vos contrôleurs | Non | **Oui** | Non |
-| Une colonne par salle ou par personne | **Oui** | Avec FullCalendar Premium (à partir de 480 $) | Non documenté | Non documenté |
+| Une colonne ou une ligne par salle ou par personne | **Oui** | Avec FullCalendar Premium (à partir de 480 $) | Non documenté | Non documenté |
 | Événements répétés | Oui, avec `rlanvin/php-rrule` | Oui, avec FullCalendar | Non documenté | Non documenté |
 | Vue liste | **Oui** | **Oui**, avec FullCalendar | Non documenté | Non documenté |
 | Flux iCal | **Oui**, export et affichage en lecture seule | Oui, avec un plugin de FullCalendar | **Oui**, dans les deux sens | **Oui** |
@@ -180,7 +183,7 @@ version plus récente du skill, relancez la même commande.
 
 **Choisissez autre chose si :**
 
-- il vous faut une synchronisation dans les deux sens avec Google Agenda, l'impression, une frise, ou des
+- il vous faut une synchronisation dans les deux sens avec Google Agenda, l'impression, une frise heure par heure, ou des
   composants React, Vue ou Angular : FullCalendar fait bien plus que Creno ;
 - vous voulez un gestionnaire d'événements prêt à l'emploi, avec son entité, ses formulaires, EasyAdmin, iCal et le temps
   réel : regardez
@@ -573,6 +576,78 @@ $booking->room = $room;
   [`creno.resources`](#traduction).
 - Avec beaucoup de ressources, le calendrier défile sur le côté. Les noms et les heures restent visibles.
 
+## Le planning du personnel
+
+![Une ligne par personne, une colonne par jour, et les missions à pourvoir en haut](docs/images/planning.png)
+
+Qui travaille où cette semaine ? La vue `planning` montre une ligne par [ressource](#salles-personnes-véhicules) et une colonne
+par jour. Elle n'est pas proposée par défaut, et demande l'option `resources` :
+
+```twig
+{{ creno_calendar(
+    events: path('missions'),
+    create_url: path('mission_new'),
+    views: ['planning'],
+    view: 'planning',
+    default_duration: 480,
+    resources: workers
+) }}
+```
+
+```php
+// Dans le contrôleur de cette page : la description est la deuxième ligne, sous le nom
+'workers' => array_map(
+    fn (Worker $worker): CalendarResource => CalendarResource::create($worker->id, $worker->name)->description($worker->job),
+    $this->workers->findAll(),
+),
+
+// Dans la liste des événements : sans ressource, la mission est dans la ligne « À pourvoir »
+Event::create($mission->id, $mission->client, $mission->startsAt, $mission->endsAt)
+    ->resource($mission->worker?->id)
+    ->movable($this->generateUrl('mission_move', ['id' => $mission->id]))
+```
+
+Un événement peut passer à une autre personne, à un autre jour, ou les deux. Il garde ses heures. Remis dans la ligne
+« À pourvoir », il n'a plus personne, et `$change->resource` vaut `null` :
+
+```php
+#[Route('/missions/{id}/move', name: 'mission_move', methods: ['POST'])]
+#[IsGranted('EDIT', subject: 'mission')]
+public function move(Mission $mission, EventChange $change, EntityManagerInterface $em): Response
+{
+    $worker = null === $change->resource ? null : $this->workers->find($change->resource);
+    if (null !== $change->resource && null === $worker) {
+        return $this->rejectChange("Cette personne n'existe pas.");
+    }
+    if (null !== $worker && !$this->rules->canWork($worker, $change->start, $change->end)) {
+        return $this->rejectChange(sprintf("%s n'est pas disponible.", $worker->name));
+    }
+
+    $mission->worker = $worker;
+    $mission->startsAt = $change->start;
+    $mission->endsAt = $change->end;
+    $em->flush();
+
+    return $this->acceptChange();
+}
+```
+
+> **Les règles sont les vôtres.** Creno ne cherche ni deux missions en même temps, ni les congés, ni les métiers, ni les heures de
+> repos : `$this->rules` est une classe de votre application. Utilisez-la aussi pour le formulaire.
+
+- **Plusieurs jours aux mêmes heures font un seul événement.** Du lundi 8 h au jeudi 16 h, l'événement est sur quatre jours et
+  affiche « 08:00 – 16:00 ».
+- **Une nuit reste au jour où elle commence.** Le dernier jour ne compte pas quand l'événement finit à la même heure qu'il
+  commence, ou plus tôt : de 21 h à 5 h, c'est un jour. Pour la même raison, du lundi 14 h au mercredi 12 h est affiché sur deux
+  jours.
+- Dans les vues semaine et jour, un événement de 24 heures ou plus est en haut, avec les journées entières.
+- Tirez la fin d'un événement pour ajouter ou retirer des jours.
+- Avec `create_url`, un clic dans une case vide, ou un tracé sur plusieurs, ouvre le formulaire avec la personne et les jours.
+  L'événement commence à `scroll_time` et dure `default_duration` : avec 480 minutes, de 8 h à 16 h.
+- Les noms, les jours et la ligne « À pourvoir » restent visibles quand le calendrier défile.
+- Les événements d'une personne absente de `resources` sont dans une ligne « Autres ressources », seulement s'il y en a.
+- Pour changer ces noms, traduisez [`creno.resources.unassigned` et `creno.resources.other`](#traduction).
+
 ## Les événements répétés
 
 Ils demandent un paquet de plus, qui calcule les dates :
@@ -739,7 +814,8 @@ public function events(CalendarRange $range, IcalReader $reader, HttpClientInter
 - Les événements ne se déplacent pas. Pour changer leur couleur :
   `array_map(fn (Event $event) => $event->color('#0a7'), $events)`.
 - Les événements répétés sont pris en charge, avec leurs exceptions. Les événements annulés, ceux qui contiennent une
-  erreur et les règles rares comme `FREQ=HOURLY` sont laissés de côté. Les dates ajoutées (`RDATE`) à un événement qui a aussi une règle sont
+  erreur et les règles rares comme `FREQ=HOURLY` sont laissés de côté. Les dates ajoutées (`RDATE`) à un événement qui a
+aussi une règle sont
   ignorées.
 - Un événement sans titre s'affiche « … » : `$reader->read($content, $range, untitled: 'Occupé')` le change.
 - Un contenu qui n'est pas un fichier iCalendar, ou qui a trop d'événements, lance une `\InvalidArgumentException`. Si le
@@ -805,6 +881,10 @@ Le fuseau du navigateur ne sert jamais : tout le monde voit les mêmes heures.
 | <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | Changer sa durée |
 | <kbd>Échap</kbd> | Annuler |
 
+Dans le [planning du personnel](#le-planning-du-personnel), <kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> donne l'événement à une autre
+personne, <kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd> change son jour, et <kbd>Alt</kbd> + <kbd>Maj</kbd> + flèches change son
+dernier jour.
+
 Le déplacement est enregistré quand <kbd>Alt</kbd> est relâché, et annoncé aux lecteurs d'écran. Au doigt, appuyez une
 demi-seconde sur un événement, puis déplacez-le. Sur petit écran, la vue mois montre des barres de couleur, et toucher un
 jour l'ouvre.
@@ -846,16 +926,20 @@ Voici les valeurs par défaut :
 # config/packages/creno.yaml
 creno:
     timezone: null              # fuseau des heures affichées ; null = celui de PHP
-    views: [month, week, day]   # vues proposées, dans cet ordre ; ajoutez list pour les événements du mois en liste
+    views: [month, week, day]   # vues proposées, dans cet ordre ; list et planning peuvent s'ajouter
     view: month                 # vue de départ
     first_day: 1                # 1 = lundi, 7 = dimanche
     weekends: true              # afficher samedi et dimanche
     scroll_time: '08:00'        # heure en haut des vues semaine et jour ; les 24 heures restent accessibles
     snap: 15                    # pas des déplacements, en minutes ; doit diviser 60
     default_duration: 60        # durée d'un événement créé d'un clic, en minutes
+    theme: null                 # trame, brise, encre, mosaique, bootstrap ou tailwind ; null = apparence par défaut
 ```
 
-Sauf `timezone`, chaque option peut être changée pour un seul calendrier :
+- `list` montre les événements du mois en liste.
+- `planning` montre [une ligne par personne](#le-planning-du-personnel), et demande l'option `resources`.
+
+Sauf `timezone` et `theme`, chaque option peut être changée pour un seul calendrier :
 
 ```twig
 {{ creno_calendar(events: path('planning_events'), views: ['week', 'day'], view: 'week', weekends: false, snap: 30) }}
@@ -895,18 +979,26 @@ Ces valeurs s'appliquent aussi au mode sombre. Pour y mettre une autre couleur, 
 
 Sans thème, le calendrier garde son apparence par défaut. Quatre autres sont fournis, chacun en clair et en sombre :
 
-| Thème | Fichier | Apparence |
+| Thème | Nom | Apparence |
 |---|---|---|
-| Trame | `creno-trame.css` | Dense et sobre, pour les outils de gestion |
-| Brise | `creno-brise.css` | Aéré, presque sans lignes, pour les agendas peu remplis |
-| Encre | `creno-encre.css` | Noir et blanc, la couleur d'un événement n'est qu'un trait fin |
-| Mosaïque | `creno-mosaique.css` | Chaque jour est une tuile, pour les équipes et les tablettes |
+| Trame | `trame` | Dense et sobre, pour les outils de gestion |
+| Brise | `brise` | Aéré, presque sans lignes, pour les agendas peu remplis |
+| Encre | `encre` | Noir et blanc, la couleur d'un événement n'est qu'un trait fin |
+| Mosaïque | `mosaique` | Chaque jour est une tuile, pour les équipes et les tablettes |
 
 | <img src="docs/images/theme-trame.png" alt="Mois avec le thème Trame" width="400"> | <img src="docs/images/theme-brise.png" alt="Mois avec le thème Brise" width="400"> |
 |---|---|
 | <img src="docs/images/theme-encre.png" alt="Mois avec le thème Encre" width="400"> | <img src="docs/images/theme-mosaique.png" alt="Mois avec le thème Mosaïque" width="400"> |
 
-Déclarez celui que vous voulez, en plus de `creno.css` :
+Choisissez-en un pour tous les calendriers, puis videz le cache si rien ne change :
+
+```yaml
+# config/packages/creno.yaml
+creno:
+    theme: encre
+```
+
+Pour un thème sur certaines pages seulement, n'utilisez pas cette option et importez son fichier CSS dans le JavaScript de ces pages :
 
 ```php
 // importmap.php
@@ -929,23 +1021,12 @@ variables sur `.creno-calendar` et non sur `:root`. Mosaïque en a une de plus :
 
 ### Thèmes Bootstrap et Tailwind
 
-Ces thèmes reprennent les couleurs, les arrondis et le mode sombre de Bootstrap 5.3 ou de Tailwind CSS 4. Déclarez celui
-qu'il vous faut :
+Ces thèmes reprennent les couleurs, les arrondis et le mode sombre de Bootstrap 5.3 ou de Tailwind CSS 4 :
 
-```php
-// importmap.php
-return [
-    // …
-    '@imamx95/creno-calendar/styles/creno-bootstrap.css' => [
-        'path' => '@imamx95/creno-calendar/styles/creno-bootstrap.css', // ou creno-tailwind.css
-        'type' => 'css',
-    ],
-];
-```
-
-```js
-// assets/app.js
-import '@imamx95/creno-calendar/styles/creno-bootstrap.css';
+```yaml
+# config/packages/creno.yaml
+creno:
+    theme: bootstrap # ou tailwind
 ```
 
 Avec un thème, changez les variables sur `.creno-calendar` et non sur `:root`. Avec Tailwind, déclarez vos propres couleurs
