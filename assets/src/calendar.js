@@ -97,6 +97,8 @@ const MONTH_ROWS = 3;
 const DAY_MINUTES = DAY / MINUTE;
 /** Below this height in minutes, the title and the time are on the same line. */
 const SHORT_EVENT = 45;
+/** From this height, the texts stay visible when the start of the event is scrolled out. Not for all: many of them would be slow. */
+const TALL_EVENT = 120;
 /** Rows of the "all day" zone before it scrolls. */
 const ALL_DAY_ROWS = 4;
 /** Distance in pixels around the calendar where an event can still be dropped, and near an edge where it scrolls. */
@@ -703,6 +705,8 @@ export class Calendar {
         // The scrollbar of the "all day" zone must not shift its columns
         allDay.style.setProperty('--creno-scrollbar', `${allDay.offsetWidth - allDay.clientWidth}px`);
         const body = /** @type {HTMLElement} */ (scroller.querySelector('.creno-time__body'));
+        // The texts of the tall events stop under the names of the days
+        body.style.setProperty('--creno-top-height', `${/** @type {HTMLElement} */ (scroller.querySelector('.creno-time__top')).offsetHeight}px`);
         const [hour, minute] = this.options.scrollTime.split(':').map(Number);
         scroller.scrollTop = position?.top ?? ((hour * 60 + minute) / DAY_MINUTES) * body.offsetHeight - SCROLL_MARGIN;
         // On a small screen, the week scrolls sideways: start with today
@@ -795,6 +799,13 @@ export class Calendar {
      */
     #columnEvent(segment) {
         const { event, top, height, column, span, columns, isStart, isEnd } = segment;
+        const texts = [
+            eventTitle(event),
+            ...this.#resourceLabel(event),
+            ' ',
+            h('span', { class: 'creno-event__time', text: this.options.dailyHours ? this.#dailyHours(event) : this.formats.time.formatRange(event.start, event.end) }),
+            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
+        ];
 
         return this.#event(segment, isEnd, {
             class: classes('creno-event creno-event--timed', {
@@ -808,13 +819,7 @@ export class Calendar {
                 'inset-inline-start': `${(column / columns) * 100}%`,
                 width: `${(span / columns) * 100}%`,
             },
-        }, [
-            eventTitle(event),
-            ...this.#resourceLabel(event),
-            ' ',
-            h('span', { class: 'creno-event__time', text: this.options.dailyHours ? this.#dailyHours(event) : this.formats.time.formatRange(event.start, event.end) }),
-            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
-        ]);
+        }, height < TALL_EVENT ? texts : [h('div', { class: 'creno-event__texts' }, ...texts)]);
     }
 
     /**
