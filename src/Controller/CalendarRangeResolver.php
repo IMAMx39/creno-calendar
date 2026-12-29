@@ -22,6 +22,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 final class CalendarRangeResolver implements ValueResolverInterface
 {
     private const MAX_DAYS = 366;
+    /** Nobody plans further, and some series are slow to calculate that far. */
+    private const MAX_YEARS = 100;
 
     public function __construct(
         private readonly EventSerializer $serializer,
@@ -58,6 +60,10 @@ final class CalendarRangeResolver implements ValueResolverInterface
         $utc = new \DateTimeZone('UTC');
         if (new \DateTimeImmutable($end, $utc) > (new \DateTimeImmutable($start, $utc))->modify(\sprintf('+%d days', self::MAX_DAYS))) {
             throw new BadRequestHttpException(\sprintf('The period cannot be longer than %d days.', self::MAX_DAYS));
+        }
+
+        if ($range->end > new \DateTimeImmutable(\sprintf('+%d years', self::MAX_YEARS))) {
+            throw new BadRequestHttpException(\sprintf('The period cannot be more than %d years from now.', self::MAX_YEARS));
         }
 
         return [$range];

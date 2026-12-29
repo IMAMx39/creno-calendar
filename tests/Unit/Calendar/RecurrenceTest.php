@@ -8,6 +8,7 @@ use Imamx95\Creno\Calendar\Event;
 use Imamx95\Creno\Calendar\EventSerializer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RRule\RRule;
 
 final class RecurrenceTest extends TestCase
 {
@@ -207,7 +208,99 @@ final class RecurrenceTest extends TestCase
         yield 'invalid time' => ['FREQ=DAILY;UNTIL=20261224T250000', 'is not a date'];
         yield 'interval of millions of years' => ['FREQ=YEARLY;INTERVAL=1000000000', 'INTERVAL cannot be greater than 1000'];
         yield 'interval too long for an integer' => ['FREQ=DAILY;INTERVAL=99999999999999999999', 'INTERVAL cannot be greater than 1000'];
+        yield 'too many occurrences' => ['FREQ=DAILY;COUNT=10001', 'COUNT cannot be greater than 10000'];
         yield 'relative date' => ['FREQ=DAILY;UNTIL=TOMORROW', 'is not a date'];
+    }
+
+    /**
+     * The calculation starts near the period: it must give the same dates as from the start of the series.
+     */
+    #[DataProvider('provideLongRules')]
+    public function testAPeriodFarFromTheStartHasTheSameDates(string $rule, string $start): void
+    {
+        $utc = new \DateTimeZone('UTC');
+        $first = new \DateTimeImmutable($start, $utc);
+        $event = Event::create(42, 'Meeting', $first, $first->modify('+1 hour'))->repeat($rule);
+        $parts = ['DTSTART' => $first];
+        foreach (explode(';', $rule) as $part) {
+            [$name, $value] = explode('=', $part);
+            $parts[$name] = $value;
+        }
+
+        foreach (['2026-01-01', '2027-02-20', '2028-02-28', '2031-12-29', '2044-01-01', '2052-12-20'] as $day) {
+            $from = new \DateTimeImmutable($day, $utc);
+            $to = $from->modify('+60 days');
+            $expected = [];
+            // The meeting of 23:30 is still there after midnight
+            foreach ((new RRule($parts))->getOccurrencesBetween($from->modify('-59 minutes'), $to) as $date) {
+                if ($date < $to) {
+                    $expected[] = $date->format('Y-m-d\TH:i:s');
+                }
+            }
+
+            self::assertSame($expected, self::starts($event, $day, $to->format('Y-m-d'), 'UTC'), $day);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideLongRules(): iterable
+    {
+        $rules = [
+            'FREQ=DAILY',
+            'FREQ=DAILY;INTERVAL=3',
+            'FREQ=DAILY;INTERVAL=1000',
+            'FREQ=DAILY;BYMONTH=2,12;BYDAY=MO,SU',
+            'FREQ=DAILY;UNTIL=20310115',
+            'FREQ=DAILY;COUNT=2000',
+            'FREQ=WEEKLY',
+            'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,SU',
+            'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU;WKST=SU',
+            'FREQ=WEEKLY;INTERVAL=3;BYDAY=TU,TH,SA;BYSETPOS=-1',
+            'FREQ=WEEKLY;INTERVAL=5;BYMONTH=1,2',
+            'FREQ=MONTHLY',
+            'FREQ=MONTHLY;INTERVAL=5',
+            'FREQ=MONTHLY;BYMONTHDAY=-1',
+            'FREQ=MONTHLY;BYDAY=2TU,-1FR',
+            'FREQ=MONTHLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',
+            'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13',
+            'FREQ=YEARLY',
+            'FREQ=YEARLY;INTERVAL=3',
+            'FREQ=YEARLY;BYMONTH=1,2,12',
+            'FREQ=YEARLY;BYMONTH=2;BYDAY=-1SU',
+            'FREQ=YEARLY;BYYEARDAY=1,-1',
+            'FREQ=YEARLY;BYWEEKNO=1,53',
+            'FREQ=YEARLY;INTERVAL=2;BYWEEKNO=1;BYDAY=MO,SU',
+            'FREQ=YEARLY;BYDAY=1MO,-1SU',
+        ];
+        foreach ($rules as $rule) {
+            foreach (['2020-01-31 09:00', '2024-02-29 09:00', '2019-12-30 23:30'] as $start) {
+                yield $rule.' from '.$start => [$rule, $start];
+            }
+        }
+    }
+
+    public function testAVeryDistantPeriodDoesNotReadTheWholeSeries(): void
+    {
+        $memory = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertCount(7, self::starts(self::meeting()->repeat('FREQ=DAILY'), '9998-01-01', '9998-01-08'));
+        self::assertSame([], self::starts(self::meeting()->repeat('FREQ=DAILY;UNTIL=90001231'), '9998-01-01', '9998-01-08'));
+        self::assertSame([], self::starts(self::meeting()->repeat('FREQ=DAILY;COUNT=10000'), '9998-01-01', '9998-01-08'));
+        // 8 000 years of dates take more than 500 MB
+        self::assertLessThan(32 * 1024 * 1024, memory_get_peak_usage() - $memory);
+    }
+
+    public function testARuleWithoutAnyDateShowsNothing(): void
+    {
+        foreach (['FREQ=DAILY', 'FREQ=MONTHLY;INTERVAL=1000', 'FREQ=YEARLY', 'FREQ=YEARLY;INTERVAL=1000'] as $frequency) {
+            $event = self::meeting()->repeat($frequency.';BYMONTH=2;BYMONTHDAY=30');
+
+            self::assertSame([], self::starts($event, '2026-02-01', '2026-04-01'), $frequency);
+            self::assertSame([], self::starts($event, '9998-02-01', '9998-04-01'), $frequency);
+        }
     }
 
     public function testAnInvalidExceptionIsExplained(): void

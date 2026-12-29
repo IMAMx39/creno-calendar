@@ -690,7 +690,7 @@ return $this->calendarEvents([$event], $range); // $range is required here
 | `FREQ=MONTHLY;BYDAY=-1FR` | The last Friday of the month |
 
 Give a day to `UNTIL`, without a time: with `UNTIL=20270630T090000`, a series moved from 9:00 to 10:00 loses its last date.
-`INTERVAL` cannot be greater than 1000.
+`INTERVAL` cannot be greater than 1000, nor `COUNT` greater than 10000.
 
 A meeting at 9:00 stays at 9:00 when the clocks change. `repeat(null)` is an ordinary event.
 
@@ -878,7 +878,8 @@ The time zone of the browser is never used: everyone sees the same times.
   reads the request by itself is not protected: always use this argument.
 - This protection relies on the `X-Creno` header, which another site cannot send. If your CORS configuration allows other
   origins with cookies, do not allow this header.
-- The period requested is limited to 366 days, and the addresses of the events must be relative, `http` or `https`.
+- The period requested is limited to 366 days, and cannot be more than 100 years from now. The addresses of the events must
+  be relative, `http` or `https`.
 
 ## Keyboard, touch and screen readers
 

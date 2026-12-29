@@ -61,6 +61,25 @@ test('Turbo keeps the theme, without showing the default look first', async ({ p
     expect([...new Set(await page.evaluate(() => window.looks))]).toEqual(['300']);
 });
 
+test('the first hour stays at the top when the theme is loaded after the calendar', async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: 'trame', url: baseURL }]);
+    const top = () => page.evaluate(() => document.querySelector('.creno-scroller').scrollTop);
+    await page.goto('/meetings');
+    await expect(page.locator('.creno-event').first()).toBeVisible();
+    const expected = await top();
+    expect(expected).toBeGreaterThan(0);
+
+    await page.goto('/other');
+    // Without its cache, the browser loads the style sheet again
+    await page.route(/creno-trame/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route.continue();
+    });
+    await page.evaluate(() => window.Turbo.visit('/meetings'));
+    await expect(page.locator('.creno-event').first()).toBeVisible();
+    await expect.poll(top).toBe(expected);
+});
+
 test('a Live Component keeps the theme', async ({ page }) => {
     await page.goto('/live');
     await loaded(page);

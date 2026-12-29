@@ -6,6 +6,9 @@ export class FrameDialog {
     /** Whether the calendar has asked for a page: the other links to this frame belong to the application. */
     #expected = false;
 
+    /** Whether the frame has a page asked by the calendar, whose form may be answered by another page. */
+    #filled = false;
+
     /** @param {string} id id of the frame, or "_top" for the whole page */
     constructor(id) {
         this.id = id;
@@ -34,6 +37,7 @@ export class FrameDialog {
             return;
         }
         this.#expected = false;
+        this.#filled = true;
         const dialog = this.#dialog;
         if (dialog === null || dialog.open) {
             return;
@@ -51,10 +55,11 @@ export class FrameDialog {
      * @param {CustomEvent} event
      */
     missing(event) {
-        if (!this.#expected || event.target !== this.#element) {
+        if (!(this.#expected || this.#filled) || event.target !== this.#element) {
             return;
         }
         this.#expected = false;
+        this.#filled = false;
         if (!event.defaultPrevented) {
             event.preventDefault();
             event.detail.visit(event.detail.response);
