@@ -16,7 +16,7 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 ### Changed
 
 - Month and week views: with the `resources` option, the name of the resource follows the title of the event. When the planning
-  view is offered, an event without a resource says “Unassigned”, also in the list view.
+  view is offered, an event without a resource says “Unassigned”, also in the list view, and so does their column in the day view.
 - Month view: "+2 more" opens a small window over the day, with all its events, and no longer leaves the month. A button leads
   to the day view, if it is offered. When only the month view is offered, the week is not unfolded any more.
 

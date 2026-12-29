@@ -671,7 +671,7 @@ export class Calendar {
             );
         }
         const heads = byResource
-            ? columns.map(({ resource }) => this.#resourceHead(resource ?? null))
+            ? columns.map((column) => this.#resourceHead(column, events))
             : days.map((day) => h(
                 'div',
                 { class: classes('creno-head', { 'creno-day--today': day === this.today }) },
@@ -759,9 +759,13 @@ export class Calendar {
         ]);
     }
 
-    /** @param {ResourceData|null} resource */
-    #resourceHead(resource) {
-        const title = resource?.title ?? this.labels.noResource;
+    /**
+     * @param {Column} column
+     * @param {DisplayedEvent[]} events
+     */
+    #resourceHead(column, events) {
+        const resource = column.resource ?? null;
+        const title = resource?.title ?? this.#noResourceName(events.filter((event) => isInColumn(event, column, this.#resources)));
 
         return h(
             'div',
@@ -874,6 +878,17 @@ export class Calendar {
     /** @param {Place} place */
     #placeText(place) {
         return [this.#periodText(place), this.#resourceName(place)].filter(Boolean).join(', ');
+    }
+
+    /**
+     * Name of the last column of the day view: the same as in the planning, when its events are only to assign.
+     *
+     * @param {DisplayedEvent[]} events
+     */
+    #noResourceName(events) {
+        const isOpen = this.options.views.includes('planning') && events.every(({ resource }) => resource === undefined);
+
+        return isOpen ? this.labels.unassigned : this.labels.noResource;
     }
 
     /**
@@ -1141,7 +1156,7 @@ export class Calendar {
         // The day only when it changes: the time comes first
         const sameDay = !isPlanning && !next.allDay && startOfDay(next.start) === startOfDay(period.start);
         if (next.resource !== period.resource) {
-            const other = !isPlanning ? this.labels.noResource : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
+            const other = !isPlanning ? this.#noResourceName([drag.event]) : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
             this.#announce(this.#resources.get(next.resource ?? '')?.title ?? other);
         } else {
             this.#announce(sameDay ? this.formats.time.formatRange(next.start, next.end) : this.#periodText(next));
