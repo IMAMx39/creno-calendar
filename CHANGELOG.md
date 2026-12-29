@@ -2,6 +2,13 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## Unreleased
+
+### Changed
+
+- Month view: "+2 more" opens a small window over the day, with all its events, and no longer leaves the month. A button leads
+  to the day view, if it is offered. When only the month view is offered, the week is not unfolded any more.
+
 ## 0.5.0 — 2026-12-29
 
 To update: `composer require imamx95/creno-calendar:^0.5`, then `php bin/console cache:clear`.

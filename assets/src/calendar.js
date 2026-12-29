@@ -3,6 +3,7 @@ import { button, colorDot, h, icon, srOnly } from './dom.js';
 import { DragGesture } from './drag.js';
 import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
+import { DayDialog } from './day.js';
 import { mergeLabels, moreLabel } from './labels.js';
 import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutPlanning, layoutRows } from './layout.js';
 import { movePeriod, nextPeriod, resizeDays, resizePeriod, selectDays, selectPeriod, seriesPeriod, stepDays, stepPeriod } from './move.js';
@@ -116,8 +117,6 @@ export class Calendar {
     #events = [];
     /** Whether the events of the period shown are known: otherwise, an empty list means nothing. */
     #complete = false;
-    /** @type {Set<WallTime>} first day of the unfolded weeks, when only the month view is offered */
-    #unfolded = new Set();
     /** @type {HTMLElement|null} */
     #scroller = null;
     /** @type {Column[]} cells of the month, columns of the time grid, or rows of the planning */
@@ -146,6 +145,8 @@ export class Calendar {
     #status = h('div', { class: 'creno-sr-only', role: 'status' });
     /** @type {SeriesDialog} */
     #seriesDialog;
+    /** @type {DayDialog} */
+    #dayDialog;
     #helpGiven = false;
     #destroyed = false;
     #nowLine = h('div', { class: 'creno-now', 'aria-hidden': 'true' });
@@ -185,6 +186,7 @@ export class Calendar {
 
         this.root.classList.add('creno-calendar');
         this.#seriesDialog = new SeriesDialog(this.root, this.labels);
+        this.#dayDialog = new DayDialog(this.root, this.labels);
         this.#loading = h('div', { class: 'creno-loading', role: 'progressbar', 'aria-label': this.labels.loading });
         this.#createToolbar();
         this.body = h('div', { class: 'creno-body' });
@@ -311,9 +313,9 @@ export class Calendar {
      */
     show(view, time = this.time) {
         this.#cancelDrag();
+        this.#dayDialog.close();
         this.view = view;
         this.time = time;
-        this.#unfolded.clear();
         // The events of the new period are loaded by onNavigate()
         this.#complete = this.options.onNavigate === undefined;
         this.#render(false);
@@ -326,6 +328,7 @@ export class Calendar {
         this.#filter?.close();
         this.#destroyed = true;
         this.#seriesDialog.close();
+        this.#dayDialog.close();
         // Only what the calendar has added: the element may already have another content
         for (const element of [this.toolbar, this.#message, this.body, this.#status, this.#loading]) {
             element.remove();
@@ -426,6 +429,7 @@ export class Calendar {
             // The event may be gone, or hidden behind "+2 more"
             (element ?? this.title).focus({ preventScroll: true });
         }
+        this.#dayDialog.refresh();
     }
 
     /** @param {WallTime[][]} rows */
@@ -444,7 +448,7 @@ export class Calendar {
     /** @param {WallTime[]} days */
     #monthWeek(days) {
         const month = new Date(this.time).getUTCMonth();
-        const { segments, hidden } = layoutRows(this.#shownEvents(), days, this.#unfolded.has(days[0]) ? Infinity : MONTH_ROWS);
+        const { segments, hidden } = layoutRows(this.#shownEvents(), days, MONTH_ROWS);
         const lines = Math.max(MONTH_ROWS, ...segments.map(({ row }) => row + 1));
 
         const cells = days.map((day, index) => ({
@@ -470,11 +474,12 @@ export class Calendar {
             ...hidden.flatMap((count, index) => (count === 0 ? [] : [
                 button({
                     class: 'creno-more',
+                    'aria-haspopup': 'dialog',
                     text: moreLabel(this.labels, count, this.formats.locale),
                     'data-count': `+${count}`,
                     'data-creno-key': `more:${days[index]}`,
                     style: { 'grid-column': index + 1, 'grid-row': lines + 2 },
-                }, () => this.#openDay(days[index], days[0]), srOnly(`, ${this.formats.day.format(days[index])}`)),
+                }, () => this.#showAll(days[index]), srOnly(`, ${this.formats.day.format(days[index])}`)),
             ])),
         );
         this.#rows.push({ days, element: week, firstLine: 2, lines });
@@ -513,7 +518,11 @@ export class Calendar {
         list.scrollTop = position || (next > 0 ? elements[next].offsetTop : 0);
     }
 
-    /** @param {{ event: DisplayedEvent, isStart: boolean, isEnd: boolean }} segment */
+    /**
+     * Event of the list view, or of the window of a day. There is no grid to drop it on.
+     *
+     * @param {{ event: DisplayedEvent, isStart: boolean, isEnd: boolean }} segment
+     */
     #listEvent(segment) {
         const { event, isStart, isEnd } = segment;
         const { time } = this.formats;
@@ -530,7 +539,7 @@ export class Calendar {
             ' ',
             eventTitle(event),
             ...[resource, event.description].filter(Boolean).flatMap((detail) => [' ', h('span', { class: 'creno-event__description', text: detail })]),
-        ]);
+        ], false);
     }
 
     /**
@@ -805,10 +814,10 @@ export class Calendar {
      * @param {boolean} hasEnd whether the end of the event can be dragged here
      * @param {import('./dom.js').Attributes} attributes
      * @param {(Node|string)[]} children
+     * @param {boolean} [movable]
      */
-    #event(segment, hasEnd, attributes, children) {
+    #event(segment, hasEnd, attributes, children, movable = this.#isMovable(segment.event)) {
         const { event } = segment;
-        const movable = this.#isMovable(event);
         const saving = this.#saving.has(event.id);
         const place = [this.#placeText(event), event.series && this.labels.repeats].filter(Boolean).join(', ');
         const href = safeUrl(event.url);
@@ -877,21 +886,47 @@ export class Calendar {
     }
 
     /**
-     * Opens a day in a more detailed view, or unfolds its week when only the month view is offered.
+     * Opens a day in a more detailed view.
      *
      * @param {WallTime} day
-     * @param {WallTime} [week] first day of its row
      */
-    #openDay(day, week) {
-        const view = this.#detailedView();
-        if (view !== null) {
-            this.show(view, day);
-        } else if (week !== undefined) {
-            this.#unfolded.add(week);
-            this.#render();
-        }
+    #openDay(day) {
+        this.show(this.#detailedView() ?? this.view, day);
         // The button that had the focus is gone
         this.title.focus({ preventScroll: true });
+    }
+
+    /**
+     * Month view: all the events of a day, without leaving the month.
+     *
+     * @param {WallTime} day
+     */
+    #showAll(day) {
+        this.#dayDialog.open({
+            name: this.formats.day.format(day),
+            cell: () => this.#columns.find((column) => column.day === day)?.element,
+            events: () => layoutList(this.#shownEvents(), [day]).flatMap(({ segments }) => segments.map((segment) => {
+                const element = this.#listEvent(segment);
+                element.addEventListener('click', (click) => {
+                    this.#clickEvent(click);
+                    // With these keys, the browser opens the link in another tab
+                    if (!click.ctrlKey && !click.metaKey && !click.shiftKey && !click.altKey) {
+                        this.#dayDialog.close();
+                    }
+                });
+                element.addEventListener('keydown', (press) => this.#pressEvent(press));
+
+                return element;
+            })),
+            onOpen: this.options.views.includes('day') ? () => this.#openDay(day) : null,
+            onClose: () => {
+                // The browser gives the focus back to the button, unless the events were drawn again since
+                if (document.activeElement === null || document.activeElement === document.body) {
+                    const more = /** @type {HTMLElement|null} */ (this.body.querySelector(`[data-creno-key="more:${day}"]`));
+                    (more ?? this.title).focus({ preventScroll: true });
+                }
+            },
+        });
     }
 
     // ---------- Clicks and new events ----------

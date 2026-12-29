@@ -49,6 +49,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         // {count} is replaced by JavaScript, which knows the number of hidden events
         'moreOne' => ['creno.more.one', '+{count} more'],
         'moreOther' => ['creno.more.other', '+{count} more'],
+        'showDay' => ['creno.show_day', 'Show the day'],
         'new' => ['creno.new', 'New'],
         'repeats' => ['creno.repeats', 'Repeats'],
         'seriesTitle' => ['creno.series', 'Move a recurring event'],
