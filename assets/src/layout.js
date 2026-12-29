@@ -35,11 +35,34 @@ const DAY_MINUTES = DAY / MINUTE;
 /**
  * Whether the event goes to the "all day" row of the week and day views.
  *
- * @param {CalendarEvent} event
+ * @param {Pick<CalendarEvent, 'start'|'end'|'allDay'>} event
+ * @param {boolean} [dailyHours] see isDaily()
  * @returns {boolean}
  */
-export function isLong(event) {
-    return event.allDay || event.end - event.start >= DAY;
+export function isLong(event, dailyHours = false) {
+    return event.allDay || (event.end - event.start >= DAY && !(dailyHours && isDaily(event)));
+}
+
+/**
+ * Whether an event of several days has the same hours each day, with the "dailyHours" option: from Monday 8:00 to Thursday
+ * 16:00. An event that ends at the hour when it starts never stops.
+ *
+ * @param {Pick<CalendarEvent, 'start'|'end'|'allDay'>} event
+ * @returns {boolean}
+ */
+export function isDaily({ start, end, allDay }) {
+    return !allDay && end - start >= DAY && (end - start) % DAY !== 0;
+}
+
+/**
+ * Hours of an event on one of its days. The end of a night is on the next day.
+ *
+ * @param {CalendarEvent} event with a time
+ * @param {WallTime} day
+ * @returns {{ start: WallTime, end: WallTime }}
+ */
+export function hoursOn(event, day) {
+    return { start: day + event.start - startOfDay(event.start), end: day + event.end - lastWorkingDay(event) };
 }
 
 /**
@@ -93,17 +116,23 @@ export function layoutRows(events, days, maxRows = Infinity) {
  * @param {CalendarEvent[]} events
  * @param {WallTime} day
  * @param {number} [minMinutes] a shorter event takes this height, to stay readable
+ * @param {boolean} [dailyHours] places the events of several days too, see isDaily()
  * @returns {ColumnSegment[]}
  */
-export function layoutColumns(events, day, minMinutes = 30) {
+export function layoutColumns(events, day, minMinutes = 30, dailyHours = false) {
     const segments = events
-        .filter((event) => !isLong(event) && isOnDay(event, day))
-        .map((event) => {
-            const start = Math.max(0, (event.start - day) / MINUTE);
-            const height = Math.max(minMinutes, Math.min(DAY_MINUTES, (event.end - day) / MINUTE) - start);
+        .filter((event) => !isLong(event, dailyHours))
+        // Of several nights, a day has the end of one and the start of the next
+        .flatMap((event) => (isDaily(event)
+            ? [day - DAY, day].filter((other) => other >= startOfDay(event.start) && other <= lastWorkingDay(event)).map((other) => ({ event, ...hoursOn(event, other) }))
+            : [{ event, start: event.start, end: event.end }]))
+        .filter((part) => isOnDay(part, day))
+        .map((part) => {
+            const start = Math.max(0, (part.start - day) / MINUTE);
+            const height = Math.max(minMinutes, Math.min(DAY_MINUTES, (part.end - day) / MINUTE) - start);
 
             // At the end of the day, a short event moves up instead of leaving the grid
-            return { event, top: Math.min(start, DAY_MINUTES - height), height, column: 0, span: 1, columns: 1, ...edges(event, day, day) };
+            return { event: part.event, top: Math.min(start, DAY_MINUTES - height), height, column: 0, span: 1, columns: 1, ...edges(part, day, day) };
         })
         .sort((a, b) => a.top - b.top || b.height - a.height || compareEvents(a.event, b.event));
 
@@ -130,13 +159,21 @@ export function layoutColumns(events, day, minMinutes = 30) {
  *
  * @param {CalendarEvent[]} events
  * @param {WallTime[]} days
- * @returns {{ day: WallTime, segments: { event: CalendarEvent, isStart: boolean, isEnd: boolean }[] }[]}
+ * @param {boolean} [dailyHours] sorts the events of several days by the hours of each day, see isDaily()
+ * @returns {{ day: WallTime, segments: { event: CalendarEvent, day: WallTime, isStart: boolean, isEnd: boolean }[] }[]}
  */
-export function layoutList(events, days) {
-    const sorted = [...events].sort((a, b) => Number(isLong(b)) - Number(isLong(a)) || compareEvents(a, b));
+export function layoutList(events, days, dailyHours = false) {
+    const long = new Set(events.filter((event) => isLong(event, dailyHours)));
+    /** @type {(event: CalendarEvent, day: WallTime) => WallTime} */
+    const startOn = (event, day) => (dailyHours && isDaily(event) ? hoursOn(event, Math.min(day, lastWorkingDay(event))).start : event.start);
 
     return days
-        .map((day) => ({ day, segments: sorted.filter((event) => isOnDay(event, day)).map((event) => ({ event, ...edges(event, day, day) })) }))
+        .map((day) => ({
+            day,
+            segments: events.filter((event) => isOnDay(event, day))
+                .sort((a, b) => Number(long.has(b)) - Number(long.has(a)) || startOn(a, day) - startOn(b, day) || compareEvents(a, b))
+                .map((event) => ({ event, day, ...edges(event, day, day) })),
+        }))
         .filter(({ segments }) => segments.length > 0);
 }
 
@@ -195,20 +232,20 @@ function bottom(segment) {
 /**
  * The end is excluded: an event that ends at midnight is not on the next day. An event without a duration is on one day.
  *
- * @param {CalendarEvent} event
+ * @param {Pick<CalendarEvent, 'start'|'end'>} event
  * @param {WallTime} day
  */
 function isOnDay(event, day) {
     return event.start < day + DAY && lastInstant(event) >= day;
 }
 
-/** @param {CalendarEvent} event */
+/** @param {Pick<CalendarEvent, 'start'|'end'>} event */
 function lastInstant(event) {
     return Math.max(event.start, event.end - 1);
 }
 
 /**
- * @param {CalendarEvent} event
+ * @param {Pick<CalendarEvent, 'start'|'end'>} event
  * @param {WallTime} firstDay
  * @param {WallTime} lastDay
  */

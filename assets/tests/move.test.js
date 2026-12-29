@@ -73,6 +73,36 @@ describe('resizePeriod', () => {
     });
 });
 
+describe('an event of several days, each day at its hours', () => {
+    const daily = { ...options, dailyHours: true };
+    const shift = event('2026-12-21T08:00:00', '2026-12-24T16:00:00');
+    const nights = event('2026-12-21T21:00:00', '2026-12-24T05:00:00');
+
+    it.each([
+        ['the hours, from any day', shift, '2026-12-23 09:00', '2026-12-23 10:00', ['2026-12-21T09:00', '2026-12-24T17:00']],
+        ['the day', shift, '2026-12-23 09:00', '2026-12-24 09:00', ['2026-12-22T08:00', '2026-12-25T16:00']],
+        ['never to a single whole day', shift, '2026-12-23 09:00', '2026-12-23', ['2026-12-21T08:00', '2026-12-24T16:00']],
+    ])('moves %s', (_, value, from, to, expected) => {
+        expect(show(movePeriod(value, slot(from), slot(to), daily))).toEqual(expected);
+    });
+
+    it.each([
+        ['later', shift, '2026-12-22 16:00', '2026-12-22 18:00', '2026-12-24T18:00'],
+        ['earlier', shift, '2026-12-22 16:00', '2026-12-22 12:00', '2026-12-24T12:00'],
+        ['not before the start', shift, '2026-12-22 16:00', '2026-12-22 06:00', '2026-12-24T08:15'],
+        ['not after midnight', shift, '2026-12-22 16:00', '2026-12-22 24:00', '2026-12-25T00:00'],
+        ['the morning of a night', nights, '2026-12-22 05:00', '2026-12-22 06:30', '2026-12-24T06:30'],
+    ])('moves the end of all the days: %s', (_, value, from, to, end) => {
+        expect(show(resizePeriod(value, slot(from), slot(to), daily))).toEqual([show(value)[0], end]);
+    });
+
+    it('follows the keyboard, even when its last day is not shown', () => {
+        const day = { ...daily, days: [parse('2026-12-22')], isMonth: false, weekends: true };
+        expect(show(stepPeriod(shift, { x: 0, y: 1, resize: false }, day))).toEqual(['2026-12-21T08:15', '2026-12-24T16:15']);
+        expect(show(stepPeriod(shift, { x: 0, y: 1, resize: true }, day))).toEqual(['2026-12-21T08:00', '2026-12-24T16:15']);
+    });
+});
+
 describe('resizeDays()', () => {
     const night = event('2026-12-22T21:00:00', '2026-12-23T05:00:00');
     it.each([

@@ -40,6 +40,7 @@ final class ConfigurationTest extends TestCase
             'scroll_time' => '08:00',
             'snap' => 15,
             'default_duration' => 60,
+            'daily_hours' => false,
             'theme' => null,
         ], self::process());
     }
@@ -69,6 +70,7 @@ final class ConfigurationTest extends TestCase
         yield 'smallest step' => [['snap' => 1]];
         yield 'largest step' => [['snap' => 60]];
         yield 'whole day' => [['default_duration' => 1440]];
+        yield 'each day at its hours' => [['daily_hours' => true]];
         yield 'theme' => [['theme' => 'encre']];
         yield 'default look' => [['theme' => null]];
     }

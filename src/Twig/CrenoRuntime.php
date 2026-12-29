@@ -49,6 +49,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         // {count} is replaced by JavaScript, which knows the number of hidden events
         'moreOne' => ['creno.more.one', '+{count} more'],
         'moreOther' => ['creno.more.other', '+{count} more'],
+        'showDay' => ['creno.show_day', 'Show the day'],
         'new' => ['creno.new', 'New'],
         'repeats' => ['creno.repeats', 'Repeats'],
         'seriesTitle' => ['creno.series', 'Move a recurring event'],
@@ -69,7 +70,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
     ];
 
     /**
-     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, theme: string|null} $config
+     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, daily_hours: bool, theme: string|null} $config
      */
     public function __construct(
         private readonly Environment $twig,
@@ -93,6 +94,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
      * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns and rows; null = none
      * @param string|null                     $refreshUrl URL of a Mercure hub, given by mercure(): the events are loaded again after
      *                                                    each update; null = no real time
+     * @param bool|null                       $dailyHours shows an event of several days each day at its hours, in the week and day views
      */
     public function renderCalendar(
         string $events,
@@ -107,6 +109,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         ?int $defaultDuration = null,
         ?iterable $resources = null,
         ?string $refreshUrl = null,
+        ?bool $dailyHours = null,
     ): string {
         if (null !== $frame && 1 !== preg_match('/^\S+$/D', $frame)) {
             throw new \InvalidArgumentException(\sprintf('The "frame" option must be the id of a Turbo Frame, "%s" given.', $frame));
@@ -120,6 +123,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
             $scrollTime ?? $this->config['scroll_time'],
             $snap ?? $this->config['snap'],
             $defaultDuration ?? $this->config['default_duration'],
+            $dailyHours ?? $this->config['daily_hours'],
         );
         if (null === $resources && \in_array('planning', $options->views, true)) {
             throw new \InvalidArgumentException('The "planning" view shows one row for each resource: give the "resources" option, or remove "planning" from the "views" of this calendar.');

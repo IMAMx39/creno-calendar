@@ -143,28 +143,77 @@ describe('month view', () => {
         expect(root.querySelector('.creno-more').textContent).toContain('Thursday, December 24, 2026');
     });
 
-    it.each([
-        [['month', 'week', 'day'], 'Thursday, December 24, 2026'],
-        [['month', 'week'], /^December 21\s–\s27, 2026$/],
-    ])('opens the other events with the views %s', (views, expected) => {
-        create({ views }, [1, 2, 3, 4].map((id) => at(id, '09:00', '10:00')));
-        root.querySelector('.creno-more').click();
+    describe('all the events of a day', () => {
+        const dialog = () => root.querySelector('dialog');
+        const four = (options) => [1, 2, 3, 4].map((id) => at(id, '09:00', '10:00', options));
 
-        expect(title()).toMatch(expected);
-        expect(all('.creno-event')).toHaveLength(4);
-        expect(document.activeElement).toBe(root.querySelector('.creno-title'));
-    });
+        it('opens them over the month, without the ones of the other days', () => {
+            create({ onChange: () => {} }, [...four({ moveUrl: '/move', url: '/event' }), event('5', '2026-12-23', '2026-12-24'), event('6', '2026-12-23', '2026-12-25')]);
+            root.querySelector('.creno-more').click();
 
-    it('unfolds the week when there is no other view', () => {
-        create({ views: ['month'] }, [1, 2, 3, 4, 5].map((id) => at(id, '09:00', '10:00')));
-        expect(all('button.creno-day__name')).toHaveLength(0);
-        root.querySelector('.creno-more').click();
+            expect(title()).toBe('December 2026');
+            expect(dialog().open).toBe(true);
+            expect(dialog().getAttribute('aria-label')).toBe('Thursday, December 24, 2026');
+            const events = [...dialog().querySelectorAll('.creno-event')];
+            expect(events.map((element) => element.querySelector('.creno-event__title').textContent)).toEqual(['Event 6', 'Event 1', 'Event 2', 'Event 3', 'Event 4']);
+            expect(events.some((element) => element.matches('.creno-event--movable, [aria-keyshortcuts]'))).toBe(false);
 
-        expect(all('.creno-event')).toHaveLength(5);
-        expect(root.querySelector('.creno-more')).toBeNull();
-        click('Next');
-        click('Previous');
-        expect(all('.creno-event')).toHaveLength(3);
+            click('Close');
+            expect(dialog()).toBeNull();
+        });
+
+        it('leads to the day view, only when it is offered', () => {
+            create({}, four());
+            root.querySelector('.creno-more').click();
+            click('Show the day');
+            expect(dialog()).toBeNull();
+            expect(title()).toBe('Thursday, December 24, 2026');
+            expect(document.activeElement).toBe(root.querySelector('.creno-title'));
+
+            create({ views: ['month'] }, four());
+            root.querySelector('.creno-more').click();
+            expect([...dialog().querySelectorAll('button')].map((element) => element.getAttribute('aria-label'))).toEqual(['Close']);
+        });
+
+        it('gives the clicked event, with the mouse or the keyboard, then closes', () => {
+            const onEventClick = vi.fn();
+            create({ onEventClick }, four());
+            for (const act of [
+                (element) => element.click(),
+                (element) => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })),
+            ]) {
+                root.querySelector('.creno-more').click();
+                act(dialog().querySelectorAll('.creno-event')[3]);
+                expect(onEventClick).toHaveBeenLastCalledWith(expect.objectContaining({ id: 4 }), expect.anything());
+                expect(dialog()).toBeNull();
+            }
+            expect(onEventClick).toHaveBeenCalledTimes(2);
+        });
+
+        it('follows the new events, and closes when the day has none or when the period changes', () => {
+            create({}, four());
+            root.querySelector('.creno-more').click();
+            dialog().querySelectorAll('.creno-event')[1].focus();
+            calendar.setEvents([at(2, '09:00', '10:00'), at(9, '11:00', '12:00')]);
+            expect([...dialog().querySelectorAll('.creno-event__title')].map(({ textContent }) => textContent)).toEqual(['Event 2', 'Event 9']);
+            expect(dialog().contains(document.activeElement)).toBe(true);
+            expect(document.activeElement.textContent).toContain('Event 2');
+
+            calendar.setEvents([]);
+            expect(dialog()).toBeNull();
+
+            calendar.setEvents(four());
+            root.querySelector('.creno-more').click();
+            calendar.show('month', calendar.time);
+            expect(dialog()).toBeNull();
+        });
+
+        it('is removed with the calendar', () => {
+            create({}, four());
+            root.querySelector('.creno-more').click();
+            calendar.destroy();
+            expect(root.childElementCount).toBe(0);
+        });
     });
 
     it('opens a day from its number', () => {

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { formatDate, isDate, parse, viewRows } from '../src/dates.js';
-import { isLong, lastWorkingDay, layoutColumns, layoutPlanning, layoutRows } from '../src/layout.js';
+import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutPlanning, layoutRows } from '../src/layout.js';
 
 const event = (id, start, end) => Object.freeze({ id, start: parse(start), end: parse(end), allDay: isDate(start) });
 /** Event of Thursday 24 December 2026. */
@@ -188,6 +188,45 @@ describe('layoutColumns', () => {
                 }
             }
         }
+    });
+});
+
+describe('dailyHours', () => {
+    const shift = event('shift', '2026-12-21T08:00:00', '2026-12-24T16:00:00');
+    const nights = event('nights', '2026-12-21T21:00:00', '2026-12-24T05:00:00');
+    /** "hours from-to" of each part, for each day of the week. */
+    const partsOf = (value) => week.map((day) => layoutColumns([value], day, undefined, true)
+        .map(({ event: source, top, height, isStart, isEnd }) => {
+            expect(source).toBe(value);
+
+            return `${isStart ? '' : '<'}${top / 60}-${(top + height) / 60}${isEnd ? '' : '>'}`;
+        }).join(' '));
+
+    it.each([
+        ['days', shift, ['8-16', '8-16', '8-16', '8-16', '', '', '']],
+        ['nights', nights, ['21-24>', '<0-5 21-24>', '<0-5 21-24>', '<0-5', '', '', '']],
+        ['until midnight', event('a', '2026-12-21T16:00:00', '2026-12-24T00:00:00'), ['16-24', '16-24', '16-24', '', '', '', '']],
+        ['from the week before', event('a', '2026-12-17T08:00:00', '2026-12-22T12:00:00'), ['8-12', '8-12', '', '', '', '', '']],
+        ['a single night', event('a', '2026-12-22T21:00:00', '2026-12-23T05:00:00'), ['', '21-24>', '<0-5', '', '', '', '']],
+        ['without a break', event('a', '2026-12-21T08:00:00', '2026-12-23T08:00:00'), ['', '', '', '', '', '', '']],
+        ['whole days', event('a', '2026-12-21', '2026-12-23'), ['', '', '', '', '', '', '']],
+    ])('%s', (_, value, expected) => {
+        expect(partsOf(value)).toEqual(expected);
+        // Never in both places, and never lost
+        expect(isLong(value, true)).toBe(expected.every((part) => part === ''));
+    });
+
+    it('changes nothing without the option', () => {
+        expect(isLong(shift)).toBe(true);
+        expect(week.flatMap((day) => layoutColumns([shift], day))).toEqual([]);
+    });
+
+    it('sorts the list by the hours of the day', () => {
+        const events = [nights, shift, event('early', '2026-12-23T07:00:00', '2026-12-23T09:00:00'), event('fair', '2026-12-23', '2026-12-24')];
+        const ids = (...options) => layoutList(events, [parse('2026-12-23')], ...options)[0].segments.map(({ event: { id } }) => id);
+
+        expect(ids(true)).toEqual(['fair', 'early', 'shift', 'nights']);
+        expect(ids()).toEqual(['shift', 'nights', 'fair', 'early']);
     });
 });
 

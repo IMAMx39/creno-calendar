@@ -38,7 +38,7 @@ public function move(Booking $booking, EventChange $change): Response
 }
 ```
 
-> **Status: 0.5.** Creno is tested, but young: the API can still change before 1.0. Changes are listed in the
+> **Status: 0.6.** Creno is tested, but young: the API can still change before 1.0. Changes are listed in the
 > [CHANGELOG](CHANGELOG.md).
 
 ## Contents
@@ -476,6 +476,11 @@ Event::allDay('holidays', 'Holidays', $firstDay, $lastDay); // the last day is i
 - `description()`, `color()`, `url()` and `movable()` accept `null`, which is handy for a condition:
   `->movable($this->isGranted('EDIT', $booking) ? $url : null)`.
 
+In the month view, a day shows its first events, then “+2 more”. This link opens a small window with all the events of the day,
+without leaving the month:
+
+<img src="docs/images/day-window.png" alt="Month view with a small window over December 10: its five events, with their hours and their rooms" width="640">
+
 ## Moving events
 
 Only the events that have `movable()` can be moved. The new dates are sent to its address with a POST request, and
@@ -565,11 +570,13 @@ $booking->room = $room;
 > **Check this id.** It comes from the browser, and Creno does not know which rooms the user may book.
 
 - The events take the color of their resource, unless they have their own.
+- In the month and week views, the name of the resource follows the title of the event.
 - An event has one resource at most. A meeting in two rooms is two events.
 - The events without a resource are in a last column, shown only when there are some.
 - A “Resources” button shows or hides resources, in all the views. To name it “Rooms”, change the text
   [`creno.resources`](#translation).
 - With many resources, the calendar scrolls sideways. The names and the hours stay visible.
+- A column grows when several of its events are at the same time, so that each one stays readable.
 
 ## Staff planning
 
@@ -634,13 +641,29 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
   “8:00 – 16:00”.
 - **A night stays on the day when it starts.** The last day does not count when the event ends at the same time as it starts, or
   earlier: 21:00 to 5:00 is one day. For the same reason, from Monday 14:00 to Wednesday 12:00 is shown on two days.
-- In the week and day views, an event of 24 hours or more is at the top, with the whole days.
 - Pull the end of an event to add or remove days.
 - With `create_url`, a click on an empty day, or a drag on several, opens the form with the person and the days. The event
   starts at `scroll_time` and lasts `default_duration`: with 480 minutes, from 8:00 to 16:00.
 - The names, the days and the “Unassigned” row stay visible when the calendar scrolls.
+- In the other views too, the events that nobody has yet say “Unassigned”.
 - The events of a person who is not in `resources` are in an “Other resources” row, only when there are some.
 - To change these names, translate [`creno.resources.unassigned` and `creno.resources.other`](#translation).
+
+### Who works at what time
+
+![Day view of a team: one column for each person, the shifts at their hours, and two shifts to assign side by side](docs/images/staff-day.png)
+
+The day view answers this question, with one column for each person. By default, an event of 24 hours or more is at the top of the
+week and day views, with the whole days. For shifts, set `daily_hours`: from Monday 8:00 to Thursday 16:00, the event is in the grid
+each day from 8:00 to 16:00.
+
+```twig
+{{ creno_calendar(events: path('missions'), views: ['planning', 'day'], view: 'planning', daily_hours: true, resources: workers) }}
+```
+
+- An event stays a single one: moving one of its days, or the end of one of them, changes them all.
+- The list view and the window of a day in the month show the same hours.
+- For all the calendars, put `daily_hours: true` in the [configuration](#configuration).
 
 ## Recurring events
 
@@ -915,6 +938,7 @@ creno:
     scroll_time: '08:00'        # time at the top of the week and day views; all 24 hours remain accessible
     snap: 15                    # step of the moves, in minutes; must divide 60
     default_duration: 60        # duration of an event created with a click, in minutes
+    daily_hours: false          # true: an event of several days is in the grid each day, at its hours
     theme: null                 # trame, brise, encre, mosaique, bootstrap or tailwind; null = the default look
 ```
 
@@ -955,6 +979,7 @@ These values also apply to the dark mode. For another color there, change the va
 | `--creno-radius`, `--creno-button-radius` | Rounded corners |
 | `--creno-event-tint` | Strength of the color in the background of the events |
 | `--creno-height`, `--creno-hour-height` | Height of the week and day views, and of one hour |
+| `--creno-event-width` | Smallest width of the events side by side in the column of a resource |
 | `--creno-font` | Font, if it is not the one of the page |
 
 ### Themes

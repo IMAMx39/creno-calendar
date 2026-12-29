@@ -1,5 +1,5 @@
 import { DAY, HOUR, MINUTE, isWeekend, snap, startOfDay } from './dates.js';
-import { isLong, lastWorkingDay } from './layout.js';
+import { hoursOn, isDaily, isLong, lastWorkingDay } from './layout.js';
 
 /**
  * New dates of an event that is dragged, or dates of the slot that is chosen: pure functions, which never change the
@@ -17,16 +17,18 @@ import { isLong, lastWorkingDay } from './layout.js';
 
 /**
  * Moves an event. In the month view and in the "all day" row, it keeps its time.
+ * With the "dailyHours" option, an event of several days moves as a whole, whichever day was grabbed.
  *
  * @param {CalendarEvent} event
  * @param {Slot} from where the event was grabbed
  * @param {Slot} to
- * @param {{ snap: number, defaultDuration: number }} options in minutes
+ * @param {{ snap: number, defaultDuration: number, dailyHours?: boolean }} options in minutes
  * @returns {Period}
  */
 export function movePeriod({ start, end, allDay }, from, to, options) {
     const days = to.day - from.day;
-    if (from.minutes !== null && to.minutes === null) {
+    // An event of several days would lose the other ones
+    if (from.minutes !== null && to.minutes === null && !(options.dailyHours && isDaily({ start, end, allDay }))) {
         return { start: to.day, end: to.day + DAY, allDay: true };
     }
     if (from.minutes === null && to.minutes !== null && allDay) {
@@ -71,15 +73,22 @@ export function seriesPeriod(occurrence, { start, end, allDay }, series) {
 }
 
 /**
- * Moves the end of an event: by days if it lasts all day, otherwise inside the day where it ends.
+ * Moves the end of an event: by days if it lasts all day, otherwise inside the day where it ends. With the "dailyHours" option,
+ * the end of each of its days moves.
  *
  * @param {CalendarEvent} event
  * @param {Slot} from
  * @param {Slot} to
- * @param {{ snap: number }} options
+ * @param {{ snap: number, dailyHours?: boolean }} options
  * @returns {Period}
  */
-export function resizePeriod({ start, end, allDay }, from, to, options) {
+export function resizePeriod(event, from, to, options) {
+    const { start, end, allDay } = event;
+    if (options.dailyHours && isDaily(event)) {
+        const last = { ...event, start: hoursOn(event, lastWorkingDay(event)).start };
+
+        return { start, end: resizePeriod(last, from, to, { snap: options.snap }).end, allDay };
+    }
     if (allDay) {
         return { start, end: Math.max(end + to.day - from.day, start + DAY), allDay };
     }
@@ -145,12 +154,12 @@ function dailyEnd(start, end) {
  * @param {Period} period
  * @param {{ x: number, y: number, resize: boolean }} step x: days; y: weeks in the month view, otherwise steps of the grid;
  *     to resize an event that lasts all day, y: days
- * @param {{ days: WallTime[], isMonth: boolean, weekends: boolean, snap: number, defaultDuration: number }} options days:
+ * @param {{ days: WallTime[], isMonth: boolean, weekends: boolean, snap: number, defaultDuration: number, dailyHours?: boolean }} options days:
  *     all the days shown
  * @returns {Period} the same dates when the event cannot go further
  */
 export function stepPeriod(period, { x, y, resize }, options) {
-    const isTimed = !options.isMonth && !isLong(period);
+    const isTimed = !options.isMonth && !isLong(period, options.dailyHours);
     const from = { day: 0, minutes: isTimed ? 0 : null };
     /** @param {number} days */
     const to = (days) => ({ day: days * DAY, minutes: isTimed ? y * options.snap : null });
@@ -158,7 +167,8 @@ export function stepPeriod(period, { x, y, resize }, options) {
     if (resize) {
         const next = isTimed || period.allDay ? resizePeriod(period, from, to(y), options) : period;
 
-        return next.end <= Math.max(period.end, days[days.length - 1] + DAY) ? next : period;
+        // The last day of an event of several days may not be shown
+        return isDaily(period) || next.end <= Math.max(period.end, days[days.length - 1] + DAY) ? next : period;
     }
 
     const weeks = options.isMonth ? y * 7 : 0;

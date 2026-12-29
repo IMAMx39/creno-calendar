@@ -3,6 +3,7 @@ import { button, colorDot, h, icon, srOnly } from './dom.js';
 import { DragGesture } from './drag.js';
 import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
+import { DayDialog } from './day.js';
 import { mergeLabels, moreLabel } from './labels.js';
 import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutPlanning, layoutRows } from './layout.js';
 import { movePeriod, nextPeriod, resizeDays, resizePeriod, selectDays, selectPeriod, seriesPeriod, stepDays, stepPeriod } from './move.js';
@@ -45,6 +46,8 @@ import { SeriesDialog } from './series.js';
  * @property {number} [snap] step of the moves, in minutes
  * @property {number} [defaultDuration] duration in minutes of a slot chosen with a click, and of an all-day event dropped
  *     at a time
+ * @property {boolean} [dailyHours] in the week and day views, shows an event of several days each day at its hours, and not in
+ *     the "all day" row
  * @property {ResourceData[]|null} [resources] the day view has one column for each, and the planning view one row
  * @property {string[]} [hiddenResources] ids of the resources that the user has hidden
  * @property {string} [timezone] time zone of the calendar, for the current time
@@ -94,6 +97,8 @@ const MONTH_ROWS = 3;
 const DAY_MINUTES = DAY / MINUTE;
 /** Below this height in minutes, the title and the time are on the same line. */
 const SHORT_EVENT = 45;
+/** From this height, the texts stay visible when the start of the event is scrolled out. Not for all: many of them would be slow. */
+const TALL_EVENT = 120;
 /** Rows of the "all day" zone before it scrolls. */
 const ALL_DAY_ROWS = 4;
 /** Distance in pixels around the calendar where an event can still be dropped, and near an edge where it scrolls. */
@@ -116,8 +121,6 @@ export class Calendar {
     #events = [];
     /** Whether the events of the period shown are known: otherwise, an empty list means nothing. */
     #complete = false;
-    /** @type {Set<WallTime>} first day of the unfolded weeks, when only the month view is offered */
-    #unfolded = new Set();
     /** @type {HTMLElement|null} */
     #scroller = null;
     /** @type {Column[]} cells of the month, columns of the time grid, or rows of the planning */
@@ -146,6 +149,8 @@ export class Calendar {
     #status = h('div', { class: 'creno-sr-only', role: 'status' });
     /** @type {SeriesDialog} */
     #seriesDialog;
+    /** @type {DayDialog} */
+    #dayDialog;
     #helpGiven = false;
     #destroyed = false;
     #nowLine = h('div', { class: 'creno-now', 'aria-hidden': 'true' });
@@ -171,6 +176,7 @@ export class Calendar {
             scrollTime: options.scrollTime ?? '08:00',
             snap: options.snap ?? 15,
             defaultDuration: options.defaultDuration ?? 60,
+            dailyHours: options.dailyHours ?? false,
         };
         this.labels = mergeLabels(options.labels);
         this.formats = createFormats(options.locale);
@@ -185,6 +191,7 @@ export class Calendar {
 
         this.root.classList.add('creno-calendar');
         this.#seriesDialog = new SeriesDialog(this.root, this.labels);
+        this.#dayDialog = new DayDialog(this.root, this.labels);
         this.#loading = h('div', { class: 'creno-loading', role: 'progressbar', 'aria-label': this.labels.loading });
         this.#createToolbar();
         this.body = h('div', { class: 'creno-body' });
@@ -311,9 +318,9 @@ export class Calendar {
      */
     show(view, time = this.time) {
         this.#cancelDrag();
+        this.#dayDialog.close();
         this.view = view;
         this.time = time;
-        this.#unfolded.clear();
         // The events of the new period are loaded by onNavigate()
         this.#complete = this.options.onNavigate === undefined;
         this.#render(false);
@@ -326,6 +333,7 @@ export class Calendar {
         this.#filter?.close();
         this.#destroyed = true;
         this.#seriesDialog.close();
+        this.#dayDialog.close();
         // Only what the calendar has added: the element may already have another content
         for (const element of [this.toolbar, this.#message, this.body, this.#status, this.#loading]) {
             element.remove();
@@ -426,6 +434,7 @@ export class Calendar {
             // The event may be gone, or hidden behind "+2 more"
             (element ?? this.title).focus({ preventScroll: true });
         }
+        this.#dayDialog.refresh();
     }
 
     /** @param {WallTime[][]} rows */
@@ -444,7 +453,7 @@ export class Calendar {
     /** @param {WallTime[]} days */
     #monthWeek(days) {
         const month = new Date(this.time).getUTCMonth();
-        const { segments, hidden } = layoutRows(this.#shownEvents(), days, this.#unfolded.has(days[0]) ? Infinity : MONTH_ROWS);
+        const { segments, hidden } = layoutRows(this.#shownEvents(), days, MONTH_ROWS);
         const lines = Math.max(MONTH_ROWS, ...segments.map(({ row }) => row + 1));
 
         const cells = days.map((day, index) => ({
@@ -470,11 +479,12 @@ export class Calendar {
             ...hidden.flatMap((count, index) => (count === 0 ? [] : [
                 button({
                     class: 'creno-more',
+                    'aria-haspopup': 'dialog',
                     text: moreLabel(this.labels, count, this.formats.locale),
                     'data-count': `+${count}`,
                     'data-creno-key': `more:${days[index]}`,
                     style: { 'grid-column': index + 1, 'grid-row': lines + 2 },
-                }, () => this.#openDay(days[index], days[0]), srOnly(`, ${this.formats.day.format(days[index])}`)),
+                }, () => this.#showAll(days[index]), srOnly(`, ${this.formats.day.format(days[index])}`)),
             ])),
         );
         this.#rows.push({ days, element: week, firstLine: 2, lines });
@@ -491,7 +501,7 @@ export class Calendar {
     #renderList(days, samePeriod) {
         const { formats } = this;
         const position = samePeriod ? this.body.querySelector('.creno-list')?.scrollTop : undefined;
-        const groups = layoutList(this.#shownEvents(), days);
+        const groups = layoutList(this.#shownEvents(), days, this.options.dailyHours);
         const elements = groups.map(({ day, segments }) => h(
             'div',
             { class: classes('creno-list__day', { 'creno-day--today': day === this.today }) },
@@ -513,24 +523,30 @@ export class Calendar {
         list.scrollTop = position || (next > 0 ? elements[next].offsetTop : 0);
     }
 
-    /** @param {{ event: DisplayedEvent, isStart: boolean, isEnd: boolean }} segment */
+    /**
+     * Event of the list view, or of the window of a day. There is no grid to drop it on.
+     *
+     * @param {{ event: DisplayedEvent, day: WallTime, isStart: boolean, isEnd: boolean }} segment
+     */
     #listEvent(segment) {
-        const { event, isStart, isEnd } = segment;
+        const { event, day, isStart, isEnd } = segment;
         const { time } = this.formats;
         let text = this.labels.allDay;
-        if (!event.allDay && isStart) {
+        if (this.options.dailyHours && !isLong(event, true) && day <= lastWorkingDay(event)) {
+            text = this.#dailyHours(event);
+        } else if (!event.allDay && isStart) {
             text = isEnd ? time.formatRange(event.start, event.end) : `${time.format(event.start)} –`;
         } else if (!event.allDay && isEnd) {
             text = `– ${time.format(event.end)}`;
         }
-        const resource = this.#resources.get(event.resource ?? '')?.title;
+        const resource = this.#resourceName(event);
 
         return this.#event(segment, false, { class: 'creno-event' }, [
             h('span', { class: 'creno-event__time', text }),
             ' ',
             eventTitle(event),
             ...[resource, event.description].filter(Boolean).flatMap((detail) => [' ', h('span', { class: 'creno-event__description', text: detail })]),
-        ]);
+        ], false);
     }
 
     /**
@@ -619,13 +635,14 @@ export class Calendar {
      */
     #renderTimeView(days, samePeriod) {
         const { formats, labels } = this;
+        const { dailyHours } = this.options;
         // To read before the element leaves the page
         const position = this.#scroller?.isConnected && !this.#scroller.matches('.creno-scroller--planning') && { top: this.#scroller.scrollTop, left: this.#scroller.scrollLeft };
         const events = this.#shownEvents();
         /** @type {Column[]} */
         const columns = this.#timeColumns(days, events);
         const byResource = columns[0].resource !== undefined;
-        const segments = layoutLongEvents(events.filter(isLong), columns, this.#resources);
+        const segments = layoutLongEvents(events.filter((event) => isLong(event, dailyHours)), columns, this.#resources);
         const lines = Math.max(1, ...segments.map(({ row }) => row + 1));
         const allDayRow = h(
             'div',
@@ -640,16 +657,21 @@ export class Calendar {
             style: { top: percent((index + 1) * 60) },
         }));
 
+        /** @type {string[]} */
+        const widths = [];
         for (const column of columns) {
             const { day } = column;
+            const parts = layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day, undefined, dailyHours);
+            // Each of the events side by side keeps a readable width
+            widths.push(`max(var(--creno-day-width), ${Math.max(1, ...parts.map((part) => part.columns))} * var(--creno-event-width))`);
             column.element = h(
                 'div',
                 { class: classes('creno-time__day', { 'creno-day--today': day === this.today }) },
-                ...layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day).map((segment) => this.#columnEvent(segment)),
+                ...parts.map((segment) => this.#columnEvent(segment)),
             );
         }
         const heads = byResource
-            ? columns.map(({ resource }) => this.#resourceHead(resource ?? null))
+            ? columns.map((column) => this.#resourceHead(column, events))
             : days.map((day) => h(
                 'div',
                 { class: classes('creno-head', { 'creno-day--today': day === this.today }) },
@@ -660,7 +682,7 @@ export class Calendar {
             { class: 'creno-scroller', 'data-creno-key': 'scroller', tabindex: 0, role: 'group', 'aria-label': this.title.textContent },
             h(
                 'div',
-                { class: `creno-time creno-time--${byResource ? 'resources' : this.view}`, style: { '--creno-columns': columns.length } },
+                { class: `creno-time creno-time--${byResource ? 'resources' : this.view}`, style: { '--creno-columns': columns.length, ...(byResource ? resourceWidths(widths) : {}) } },
                 h(
                     'div',
                     { class: 'creno-time__top' },
@@ -688,6 +710,8 @@ export class Calendar {
         // The scrollbar of the "all day" zone must not shift its columns
         allDay.style.setProperty('--creno-scrollbar', `${allDay.offsetWidth - allDay.clientWidth}px`);
         const body = /** @type {HTMLElement} */ (scroller.querySelector('.creno-time__body'));
+        // The texts of the tall events stop under the names of the days
+        body.style.setProperty('--creno-top-height', `${/** @type {HTMLElement} */ (scroller.querySelector('.creno-time__top')).offsetHeight}px`);
         const [hour, minute] = this.options.scrollTime.split(':').map(Number);
         scroller.scrollTop = position?.top ?? ((hour * 60 + minute) / DAY_MINUTES) * body.offsetHeight - SCROLL_MARGIN;
         // On a small screen, the week scrolls sideways: start with today
@@ -735,9 +759,13 @@ export class Calendar {
         ]);
     }
 
-    /** @param {ResourceData|null} resource */
-    #resourceHead(resource) {
-        const title = resource?.title ?? this.labels.noResource;
+    /**
+     * @param {Column} column
+     * @param {DisplayedEvent[]} events
+     */
+    #resourceHead(column, events) {
+        const resource = column.resource ?? null;
+        const title = resource?.title ?? this.#noResourceName(events.filter((event) => isInColumn(event, column, this.#resources)));
 
         return h(
             'div',
@@ -755,6 +783,9 @@ export class Calendar {
      */
     #rowEvent(segment, firstLine) {
         const { event, row, column, span, isStart, isEnd } = segment;
+        const title = eventTitle(event);
+        // Inside the title: in the week view, they stay together when a long event is scrolled out
+        title.append(...this.#resourceLabel(event));
 
         return this.#event(segment, isEnd && event.allDay, {
             class: classes('creno-event', {
@@ -766,7 +797,7 @@ export class Calendar {
             style: { 'grid-column': `${column + 1} / span ${span}`, 'grid-row': row + firstLine },
         }, [
             ...(event.allDay || !isStart ? [] : [h('span', { class: 'creno-event__time', text: this.formats.time.format(event.start) }), ' ']),
-            eventTitle(event),
+            title,
         ]);
     }
 
@@ -777,6 +808,13 @@ export class Calendar {
      */
     #columnEvent(segment) {
         const { event, top, height, column, span, columns, isStart, isEnd } = segment;
+        const texts = [
+            eventTitle(event),
+            ...this.#resourceLabel(event),
+            ' ',
+            h('span', { class: 'creno-event__time', text: this.options.dailyHours ? this.#dailyHours(event) : this.formats.time.formatRange(event.start, event.end) }),
+            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
+        ];
 
         return this.#event(segment, isEnd, {
             class: classes('creno-event creno-event--timed', {
@@ -790,12 +828,7 @@ export class Calendar {
                 'inset-inline-start': `${(column / columns) * 100}%`,
                 width: `${(span / columns) * 100}%`,
             },
-        }, [
-            eventTitle(event),
-            ' ',
-            h('span', { class: 'creno-event__time', text: this.formats.time.formatRange(event.start, event.end) }),
-            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
-        ]);
+        }, height < TALL_EVENT ? texts : [h('div', { class: 'creno-event__texts' }, ...texts)]);
     }
 
     /**
@@ -805,10 +838,10 @@ export class Calendar {
      * @param {boolean} hasEnd whether the end of the event can be dragged here
      * @param {import('./dom.js').Attributes} attributes
      * @param {(Node|string)[]} children
+     * @param {boolean} [movable]
      */
-    #event(segment, hasEnd, attributes, children) {
+    #event(segment, hasEnd, attributes, children, movable = this.#isMovable(segment.event)) {
         const { event } = segment;
-        const movable = this.#isMovable(event);
         const saving = this.#saving.has(event.id);
         const place = [this.#placeText(event), event.series && this.labels.repeats].filter(Boolean).join(', ');
         const href = safeUrl(event.url);
@@ -844,10 +877,43 @@ export class Calendar {
 
     /** @param {Place} place */
     #placeText(place) {
-        const isOpen = this.view === 'planning' && place.resource === undefined;
-        const resource = isOpen ? this.labels.unassigned : this.#resources.get(place.resource ?? '')?.title;
+        return [this.#periodText(place), this.#resourceName(place)].filter(Boolean).join(', ');
+    }
 
-        return [this.#periodText(place), resource].filter(Boolean).join(', ');
+    /**
+     * Name of the last column of the day view: the same as in the planning, when its events are only to assign.
+     *
+     * @param {DisplayedEvent[]} events
+     */
+    #noResourceName(events) {
+        const isOpen = this.options.views.includes('planning') && events.every(({ resource }) => resource === undefined);
+
+        return isOpen ? this.labels.unassigned : this.labels.noResource;
+    }
+
+    /**
+     * Name of the person or of the room. An event without one is to assign when there is a planning, except in the day view,
+     * where its column already has a name.
+     *
+     * @param {{ resource?: string }} place
+     * @returns {string|undefined}
+     */
+    #resourceName({ resource }) {
+        const isOpen = resource === undefined && this.view !== 'day' && this.options.views.includes('planning');
+
+        return isOpen ? this.labels.unassigned : this.#resources.get(resource ?? '')?.title;
+    }
+
+    /**
+     * Shown with the title in the month and week views: the other ones have a row, a column or a line for it.
+     *
+     * @param {DisplayedEvent} event
+     * @returns {(Node|string)[]}
+     */
+    #resourceLabel(event) {
+        const name = this.view === 'day' ? undefined : this.#resourceName(event);
+
+        return name === undefined ? [] : [' ', h('span', { class: 'creno-event__description creno-event__resource', text: name })];
     }
 
     /**
@@ -877,21 +943,47 @@ export class Calendar {
     }
 
     /**
-     * Opens a day in a more detailed view, or unfolds its week when only the month view is offered.
+     * Opens a day in a more detailed view.
      *
      * @param {WallTime} day
-     * @param {WallTime} [week] first day of its row
      */
-    #openDay(day, week) {
-        const view = this.#detailedView();
-        if (view !== null) {
-            this.show(view, day);
-        } else if (week !== undefined) {
-            this.#unfolded.add(week);
-            this.#render();
-        }
+    #openDay(day) {
+        this.show(this.#detailedView() ?? this.view, day);
         // The button that had the focus is gone
         this.title.focus({ preventScroll: true });
+    }
+
+    /**
+     * Month view: all the events of a day, without leaving the month.
+     *
+     * @param {WallTime} day
+     */
+    #showAll(day) {
+        this.#dayDialog.open({
+            name: this.formats.day.format(day),
+            cell: () => this.#columns.find((column) => column.day === day)?.element,
+            events: () => layoutList(this.#shownEvents(), [day], this.options.dailyHours).flatMap(({ segments }) => segments.map((segment) => {
+                const element = this.#listEvent(segment);
+                element.addEventListener('click', (click) => {
+                    this.#clickEvent(click);
+                    // With these keys, the browser opens the link in another tab
+                    if (!click.ctrlKey && !click.metaKey && !click.shiftKey && !click.altKey) {
+                        this.#dayDialog.close();
+                    }
+                });
+                element.addEventListener('keydown', (press) => this.#pressEvent(press));
+
+                return element;
+            })),
+            onOpen: this.options.views.includes('day') ? () => this.#openDay(day) : null,
+            onClose: () => {
+                // The browser gives the focus back to the button, unless the events were drawn again since
+                if (document.activeElement === null || document.activeElement === document.body) {
+                    const more = /** @type {HTMLElement|null} */ (this.body.querySelector(`[data-creno-key="more:${day}"]`));
+                    (more ?? this.title).focus({ preventScroll: true });
+                }
+            },
+        });
     }
 
     // ---------- Clicks and new events ----------
@@ -1064,7 +1156,7 @@ export class Calendar {
         // The day only when it changes: the time comes first
         const sameDay = !isPlanning && !next.allDay && startOfDay(next.start) === startOfDay(period.start);
         if (next.resource !== period.resource) {
-            const other = !isPlanning ? this.labels.noResource : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
+            const other = !isPlanning ? this.#noResourceName([drag.event]) : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
             this.#announce(this.#resources.get(next.resource ?? '')?.title ?? other);
         } else {
             this.#announce(sameDay ? this.formats.time.formatRange(next.start, next.end) : this.#periodText(next));
@@ -1236,9 +1328,10 @@ export class Calendar {
             }
             return;
         }
-        if (this.view !== 'month' && !isLong(event)) {
+        const { dailyHours } = this.options;
+        if (this.view !== 'month' && !isLong(event, dailyHours)) {
             for (const column of this.#columns.filter((other) => isInColumn(event, other, this.#resources))) {
-                layoutColumns([event], column.day).forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#columnEvent(segment)));
+                layoutColumns([event], column.day, undefined, dailyHours).forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#columnEvent(segment)));
             }
             return;
         }
@@ -1399,6 +1492,15 @@ function resourceAfterDrop(event, { resource, isOpen }) {
     }
 
     return resource ? resource.id : event.resource;
+}
+
+/**
+ * Widths of the columns of the resources: at least the given ones, and the free space is shared.
+ *
+ * @param {string[]} widths
+ */
+function resourceWidths(widths) {
+    return { '--creno-tracks': widths.map((width) => `minmax(${width}, 1fr)`).join(' '), '--creno-widths': widths.join(' + ') };
 }
 
 /**

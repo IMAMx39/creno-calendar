@@ -98,6 +98,7 @@ has the complete code.
 | Create an event with a click, a form in a dialog | "Creating and opening events" |
 | One column for each room, person or machine | "Rooms, people, vehicles" |
 | Who works where this week: one row for each person, shifts to fill | "Staff planning", from version 0.5 |
+| Shifts of several days at the same hours, who works at what time | "Staff planning", the `daily_hours` option, from version 0.6 |
 | Events every week or every month | "Recurring events" |
 | See the changes of the other users without reloading | "Real time", from version 0.3 |
 | A list of the events, easier to read on a phone | "Configuration", the `list` view, from version 0.3 |
@@ -139,6 +140,7 @@ and the repeated events make the obvious query wrong.
 | "Recurring events need the rlanvin/php-rrule package", or an error about the period to show | `composer require rlanvin/php-rrule`, and give the period: `calendarEvents($events, $range)` |
 | The colors do not change with `--creno-…` variables on `:root` | A bug of 0.1.0, where the style sheet of Creno wins. Update to 0.2.0 or later, or put the variables on `body` |
 | An error says that the "planning" view needs the "resources" option | Give `resources: …` to `creno_calendar()`, even an empty list |
+| A shift of several days is at the top of the week and day views, not at its hours | `daily_hours: true`, from version 0.6 |
 | The hours are shifted | The time zone of PHP. See "Time zones" in the README |
 
 ## Finish
