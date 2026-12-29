@@ -40,6 +40,7 @@ final class ConfigurationTest extends TestCase
             'scroll_time' => '08:00',
             'snap' => 15,
             'default_duration' => 60,
+            'theme' => null,
         ], self::process());
     }
 
