@@ -389,7 +389,8 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
 }
 .creno-calendar .creno-event:focus-visible { outline-offset: -1px; z-index: 2; }
 /* A Latin title in an Arabic page, or the opposite, must not be mixed with the time */
-.creno-event > span { unicode-bidi: isolate; }
+.creno-event > span,
+.creno-event__texts > span { unicode-bidi: isolate; }
 .creno-event__title { font-weight: 550; }
 .creno-event__title .creno-icon { width: 11px; height: 11px; margin-inline-end: 4px; vertical-align: -1px; stroke-width: 2; opacity: 0.75; }
 /* Darker than the other secondary texts: the background is colored */
@@ -582,7 +583,9 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     line-height: 1.35;
     white-space: normal;
 }
-.creno-event--timed > :is(.creno-event__title, .creno-event__time, .creno-event__description) { display: block; }
+.creno-event--timed :is(.creno-event__title, .creno-event__time, .creno-event__description) { display: block; }
+/* A tall event: its texts stay visible when its start is scrolled out */
+.creno-event__texts { position: sticky; top: calc(var(--creno-top-height, 0px) + 4px); }
 .creno-event--timed .creno-event__description { white-space: pre-line; }
 .creno-event--short { padding-block: 2px; white-space: nowrap; }
 .creno-event--short > :is(.creno-event__title, .creno-event__time) { display: inline; }
