@@ -532,7 +532,7 @@ export class Calendar {
         } else if (!event.allDay && isEnd) {
             text = `– ${time.format(event.end)}`;
         }
-        const resource = this.#resources.get(event.resource ?? '')?.title;
+        const resource = this.#resourceName(event);
 
         return this.#event(segment, false, { class: 'creno-event' }, [
             h('span', { class: 'creno-event__time', text }),
@@ -764,6 +764,9 @@ export class Calendar {
      */
     #rowEvent(segment, firstLine) {
         const { event, row, column, span, isStart, isEnd } = segment;
+        const title = eventTitle(event);
+        // Inside the title: in the week view, they stay together when a long event is scrolled out
+        title.append(...this.#resourceLabel(event));
 
         return this.#event(segment, isEnd && event.allDay, {
             class: classes('creno-event', {
@@ -775,7 +778,7 @@ export class Calendar {
             style: { 'grid-column': `${column + 1} / span ${span}`, 'grid-row': row + firstLine },
         }, [
             ...(event.allDay || !isStart ? [] : [h('span', { class: 'creno-event__time', text: this.formats.time.format(event.start) }), ' ']),
-            eventTitle(event),
+            title,
         ]);
     }
 
@@ -801,6 +804,7 @@ export class Calendar {
             },
         }, [
             eventTitle(event),
+            ...this.#resourceLabel(event),
             ' ',
             h('span', { class: 'creno-event__time', text: this.formats.time.formatRange(event.start, event.end) }),
             ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
@@ -853,10 +857,32 @@ export class Calendar {
 
     /** @param {Place} place */
     #placeText(place) {
-        const isOpen = this.view === 'planning' && place.resource === undefined;
-        const resource = isOpen ? this.labels.unassigned : this.#resources.get(place.resource ?? '')?.title;
+        return [this.#periodText(place), this.#resourceName(place)].filter(Boolean).join(', ');
+    }
 
-        return [this.#periodText(place), resource].filter(Boolean).join(', ');
+    /**
+     * Name of the person or of the room. An event without one is to assign when there is a planning, except in the day view,
+     * where its column already has a name.
+     *
+     * @param {{ resource?: string }} place
+     * @returns {string|undefined}
+     */
+    #resourceName({ resource }) {
+        const isOpen = resource === undefined && this.view !== 'day' && this.options.views.includes('planning');
+
+        return isOpen ? this.labels.unassigned : this.#resources.get(resource ?? '')?.title;
+    }
+
+    /**
+     * Shown with the title in the month and week views: the other ones have a row, a column or a line for it.
+     *
+     * @param {DisplayedEvent} event
+     * @returns {(Node|string)[]}
+     */
+    #resourceLabel(event) {
+        const name = this.view === 'day' ? undefined : this.#resourceName(event);
+
+        return name === undefined ? [] : [' ', h('span', { class: 'creno-event__description creno-event__resource', text: name })];
     }
 
     /**
