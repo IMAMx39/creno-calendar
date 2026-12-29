@@ -29,6 +29,7 @@ final readonly class CalendarOptions
         public string $scrollTime,
         public int $snap,
         public int $defaultDuration,
+        public bool $dailyHours,
     ) {
         self::checkViews($views);
         self::checkView($view, $views);

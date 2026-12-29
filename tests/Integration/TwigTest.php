@@ -93,6 +93,7 @@ final class TwigTest extends TestCase
             'scrollTime' => '08:00',
             'snap' => 15,
             'defaultDuration' => 60,
+            'dailyHours' => false,
             'resources' => null,
             'timezone' => 'Europe/Paris',
             'locale' => 'en',
@@ -167,15 +168,15 @@ final class TwigTest extends TestCase
 
     public function testTheConfigurationIsTheDefault(): void
     {
-        $container = $this->boot(['views' => ['week', 'day'], 'view' => 'day', 'first_day' => 7, 'weekends' => false, 'scroll_time' => '07:30', 'snap' => 30, 'default_duration' => 45]);
+        $container = $this->boot(['views' => ['week', 'day'], 'view' => 'day', 'first_day' => 7, 'weekends' => false, 'scroll_time' => '07:30', 'snap' => 30, 'default_duration' => 45, 'daily_hours' => true]);
 
         self::assertSame(
-            ['views' => ['week', 'day'], 'view' => 'day', 'firstDay' => 7, 'weekends' => false, 'scrollTime' => '07:30', 'snap' => 30, 'defaultDuration' => 45],
-            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e') }}")), 4, 7),
+            ['views' => ['week', 'day'], 'view' => 'day', 'firstDay' => 7, 'weekends' => false, 'scrollTime' => '07:30', 'snap' => 30, 'defaultDuration' => 45, 'dailyHours' => true],
+            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e') }}")), 4, 8),
         );
         self::assertSame(
-            ['views' => ['month', 'week'], 'view' => 'week', 'firstDay' => 1, 'weekends' => true, 'scrollTime' => '09:00', 'snap' => 5, 'defaultDuration' => 90],
-            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e', views: ['month', 'week'], view: 'week', first_day: 1, weekends: true, scroll_time: '09:00', snap: 5, default_duration: 90) }}")), 4, 7),
+            ['views' => ['month', 'week'], 'view' => 'week', 'firstDay' => 1, 'weekends' => true, 'scrollTime' => '09:00', 'snap' => 5, 'defaultDuration' => 90, 'dailyHours' => false],
+            \array_slice(self::options(self::render($container, "{{ creno_calendar('/e', views: ['month', 'week'], view: 'week', first_day: 1, weekends: true, scroll_time: '09:00', snap: 5, default_duration: 90, daily_hours: false) }}")), 4, 8),
         );
     }
 

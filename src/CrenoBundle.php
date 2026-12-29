@@ -87,6 +87,10 @@ final class CrenoBundle extends AbstractBundle
             ->defaultValue(60)
             ->info('Duration of an event created with a single click, in minutes.');
 
+        $children->booleanNode('daily_hours')
+            ->defaultFalse()
+            ->info('Week and day views: an event from Monday 8:00 to Thursday 16:00 is shown each day from 8:00 to 16:00, and not at the top with the whole days.');
+
         $children->enumNode('theme')
             ->values([null, ...CrenoRuntime::THEMES])
             ->defaultNull()
@@ -101,7 +105,7 @@ final class CrenoBundle extends AbstractBundle
     }
 
     /**
-     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, theme: string|null} $config
+     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, daily_hours: bool, theme: string|null} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {

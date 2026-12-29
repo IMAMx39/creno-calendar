@@ -4,6 +4,12 @@ The versions follow [semantic versioning](https://semver.org/). Before 1.0, a mi
 
 ## Unreleased
 
+### Added
+
+- A `daily_hours` option, off by default, for shifts of several days. In the week and day views, an event from Monday 8:00 to
+  Thursday 16:00 is in the grid each day from 8:00 to 16:00, and no longer at the top with the whole days. The list view and the
+  window of a day show the same hours.
+
 ### Changed
 
 - Month and week views: with the `resources` option, the name of the resource follows the title of the event. When the planning

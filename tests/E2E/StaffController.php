@@ -37,7 +37,7 @@ final class StaffController extends AbstractController
             $staff[] = CalendarResource::create($id, $name)->description($job)->color($color);
         }
 
-        return $this->render('staff.html.twig', ['staff' => $staff]);
+        return $this->render('staff.html.twig', ['staff' => $staff, 'daily' => $request->query->has('daily')]);
     }
 
     #[Route('/staff/events', name: 'staff_events', methods: ['GET'])]
