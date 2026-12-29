@@ -430,6 +430,19 @@ describe('opening', () => {
 
         expect(visit).toHaveBeenCalledOnce();
     });
+
+    it('opens the whole page when the answer to its form does not have the frame, like a login page', async () => {
+        await open({ createUrl: '/new', frame: 'booking' });
+        const { frame } = addFrame();
+        const visit = vi.fn();
+        create();
+        loaded(frame);
+        const event = new CustomEvent('turbo:frame-missing', { bubbles: true, cancelable: true, detail: { response: 'login', visit } });
+        frame.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(visit.mock.calls).toEqual([['login']]);
+    });
 });
 
 describe('style sheet of the theme', () => {

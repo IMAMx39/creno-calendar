@@ -68,6 +68,20 @@ test.describe('in a dialog', () => {
         await expect(page).toHaveURL(/\?frame=booking$/);
     });
 
+    test('another page takes the whole page when it answers the form, as after the end of the session', async ({ page }) => {
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await open(page, '?frame=booking');
+        await button(page, 'New').click();
+        await dialog(page).getByLabel('Title').fill('Haircut');
+        await page.route('**/new?*', (route) => route.fulfill({ status: 303, headers: { location: '/other' } }));
+        await button(dialog(page), 'Save').click();
+
+        await expect(page.locator('h1')).toHaveText('Other page');
+        await expect(page).toHaveURL(/\/other/);
+        expect(errors).toEqual([]);
+    });
+
     test('a page without the frame takes the whole page', async ({ page }) => {
         await open(page, '?frame=booking');
         await event(page, 'Meeting').click();
