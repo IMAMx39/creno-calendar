@@ -19,6 +19,8 @@ final class Recurrence
     private const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
     /** Beyond, the library calculates dates that PHP cannot read. */
     private const MAX_INTERVAL = 1000;
+    /** These occurrences are counted from the first one, each time: about 27 years for an event of every day. */
+    private const MAX_COUNT = 10000;
 
     /** @var array<string, string> */
     private readonly array $parts;
@@ -122,6 +124,9 @@ final class Recurrence
         if ((int) ($parts['INTERVAL'] ?? 1) > self::MAX_INTERVAL) {
             throw new \InvalidArgumentException(\sprintf('INTERVAL cannot be greater than %d.', self::MAX_INTERVAL));
         }
+        if ((int) ($parts['COUNT'] ?? 1) > self::MAX_COUNT) {
+            throw new \InvalidArgumentException(\sprintf('COUNT cannot be greater than %d.', self::MAX_COUNT));
+        }
         // A day identifies an occurrence, even when the time of the event changes
         if (!\in_array($parts['FREQ'] ?? null, self::FREQUENCIES, true) || [] !== array_intersect_key($parts, ['BYHOUR' => 0, 'BYMINUTE' => 0, 'BYSECOND' => 0])) {
             throw new \InvalidArgumentException(\sprintf('an event can be repeated once a day at most: FREQ must be %s, without BYHOUR, BYMINUTE or BYSECOND.', implode(', ', self::FREQUENCIES)));
@@ -139,8 +144,75 @@ final class Recurrence
         if (isset($parts['UNTIL'])) {
             $parts['UNTIL'] = self::parseUntil($parts['UNTIL'], $timezone);
         }
+        $rule = new RRule(['DTSTART' => $start] + $parts);
+        if (isset($parts['UNTIL']) && $parts['UNTIL'] < $from) {
+            return [];
+        }
 
-        return (new RRule(['DTSTART' => $start] + $parts))->getOccurrencesBetween($from, $to);
+        $near = isset($parts['COUNT']) ? $start : self::startNear($start, $from, $this->parts['FREQ'], (int) ($this->parts['INTERVAL'] ?? 1));
+        if ($near > $start) {
+            $rule = new RRule(['DTSTART' => $near] + $parts + self::partsOfStart($start, $parts));
+        }
+
+        $dates = [];
+        try {
+            foreach ($rule as $date) {
+                if ($date > $to) {
+                    break;
+                }
+                if ($date >= $from) {
+                    $dates[] = $date;
+                }
+            }
+        } catch (\Error) {
+            // No other date before the year 10000, which PHP cannot read: the 30th of February, for example
+        }
+
+        return $dates;
+    }
+
+    /**
+     * The library reads a series from its start, and keeps all its dates in memory: a period far away would block the server.
+     * This start is a whole number of intervals later, and at least one interval before the period: the first one can be cut.
+     */
+    private static function startNear(\DateTimeImmutable $start, \DateTimeImmutable $from, string $frequency, int $interval): \DateTimeImmutable
+    {
+        if ('DAILY' === $frequency || 'WEEKLY' === $frequency) {
+            $step = $interval * ('WEEKLY' === $frequency ? 7 : 1);
+            $skipped = intdiv(intdiv($from->getTimestamp() - $start->getTimestamp(), 86400), $step) - 2;
+
+            return $skipped > 0 ? $start->modify(\sprintf('+%d days', $skipped * $step)) : $start;
+        }
+
+        $step = $interval * ('YEARLY' === $frequency ? 12 : 1);
+        $months = 12 * ((int) $from->format('Y') - (int) $start->format('Y')) + (int) $from->format('n') - (int) $start->format('n');
+        $skipped = intdiv($months, $step) - 2;
+        if ($skipped <= 0) {
+            return $start;
+        }
+
+        // The first day: the 31st does not exist in every month
+        return $start->setDate((int) $start->format('Y'), ('YEARLY' === $frequency ? 1 : (int) $start->format('n')) + $skipped * $step, 1);
+    }
+
+    /**
+     * What the start says when the rule does not: "every month" is on the same day of the month.
+     *
+     * @param array<string, mixed> $parts
+     *
+     * @return array<string, string>
+     */
+    private static function partsOfStart(\DateTimeImmutable $start, array $parts): array
+    {
+        if ([] !== array_intersect_key($parts, ['BYWEEKNO' => 0, 'BYYEARDAY' => 0, 'BYMONTHDAY' => 0, 'BYDAY' => 0])) {
+            return [];
+        }
+
+        return match ($parts['FREQ']) {
+            'MONTHLY' => ['BYMONTHDAY' => $start->format('j')],
+            'YEARLY' => ['BYMONTHDAY' => $start->format('j'), 'BYMONTH' => $start->format('n')],
+            default => [],
+        };
     }
 
     /**

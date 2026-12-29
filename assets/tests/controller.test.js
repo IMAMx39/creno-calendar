@@ -430,4 +430,52 @@ describe('opening', () => {
 
         expect(visit).toHaveBeenCalledOnce();
     });
+
+    it('opens the whole page when the answer to its form does not have the frame, like a login page', async () => {
+        await open({ createUrl: '/new', frame: 'booking' });
+        const { frame } = addFrame();
+        const visit = vi.fn();
+        create();
+        loaded(frame);
+        const event = new CustomEvent('turbo:frame-missing', { bubbles: true, cancelable: true, detail: { response: 'login', visit } });
+        frame.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(visit.mock.calls).toEqual([['login']]);
+    });
+});
+
+describe('style sheet of the theme', () => {
+    /** A style sheet that is not loaded yet, as after a visit of Turbo. */
+    async function openWithTheme() {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        Object.defineProperty(link, 'sheet', { value: null });
+        document.body.replaceChildren(link, element());
+        await settle();
+
+        return link;
+    }
+
+    it.each(['load', 'error'])('draws the calendar once, after the event "%s"', async (name) => {
+        const link = await openWithTheme();
+        expect(root().childElementCount).toBe(0);
+        expect(requests).toHaveLength(0);
+
+        link.dispatchEvent(new Event(name));
+        link.dispatchEvent(new Event(name));
+        expect(title()).toBe('December 2026');
+        expect(requests).toHaveLength(1);
+    });
+
+    it('draws nothing when the page has changed in the meantime', async () => {
+        const link = await openWithTheme();
+        const calendar = root();
+        calendar.remove();
+        await settle();
+
+        link.dispatchEvent(new Event('load'));
+        expect(calendar.childElementCount).toBe(0);
+        expect(requests).toHaveLength(0);
+    });
 });

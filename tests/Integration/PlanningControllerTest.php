@@ -145,6 +145,7 @@ final class PlanningControllerTest extends TestCase
         yield 'list of resources' => [self::SLOT + ['resource' => ['7']]];
         yield '367 days' => [['start' => '2027-01-01', 'end' => '2028-01-03']];
         yield '366 days and one second' => [['start' => '2028-01-01T00:00:00', 'end' => '2029-01-01T00:00:01']];
+        yield 'too far away' => [['start' => '9998-01-01', 'end' => '9998-01-08']];
         yield 'thousands of years' => [['start' => '0001-01-01', 'end' => '9999-12-31']];
     }
 
