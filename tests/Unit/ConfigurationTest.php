@@ -69,6 +69,8 @@ final class ConfigurationTest extends TestCase
         yield 'smallest step' => [['snap' => 1]];
         yield 'largest step' => [['snap' => 60]];
         yield 'whole day' => [['default_duration' => 1440]];
+        yield 'theme' => [['theme' => 'encre']];
+        yield 'default look' => [['theme' => null]];
     }
 
     /**
@@ -91,6 +93,7 @@ final class ConfigurationTest extends TestCase
         yield 'unknown time zone' => [['timezone' => 'Europe/Pari'], 'known identifier such as "Europe/Paris"'];
         yield 'offset, without daylight saving time' => [['timezone' => '+02:00'], 'known identifier such as "Europe/Paris"'];
         yield 'no view' => [['views' => []], 'creno.views'];
+        yield 'unknown theme' => [['theme' => 'signal'], 'creno.theme'];
         yield 'unknown view in the list' => [['views' => ['month', 'year']], 'creno.views'];
         yield 'view listed twice' => [['views' => ['month', 'month']], 'only be listed once'];
         yield 'unknown first view' => [['view' => 'year'], 'creno.view'];
