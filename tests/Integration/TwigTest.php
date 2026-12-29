@@ -115,6 +115,7 @@ final class TwigTest extends TestCase
                 'otherResources' => 'Other resources',
                 'moreOne' => '+{count} more',
                 'moreOther' => '+{count} more',
+                'showDay' => 'Show the day',
                 'new' => 'New',
                 'repeats' => 'Repeats',
                 'seriesTitle' => 'Move a recurring event',

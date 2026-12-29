@@ -79,7 +79,7 @@
     outline: 2px solid var(--creno-accent);
     outline-offset: 2px;
 }
-.creno-calendar .creno-title:focus { outline: none; }
+.creno-calendar :is(.creno-title, .creno-dialog__title):focus { outline: none; }
 
 /* ---------- Toolbar ---------- */
 
@@ -272,6 +272,54 @@
 .creno-dialog__note { color: var(--creno-muted); }
 .creno-dialog__actions { display: grid; gap: 8px; margin-top: 18px; }
 .creno-dialog__actions .creno-button { min-height: 40px; padding-block: 8px; line-height: 1.3; }
+
+/* ---------- All the events of a day of the month ---------- */
+
+/* Placed over its day by JavaScript */
+.creno-dialog--day {
+    inset: var(--creno-top, 8px) auto auto var(--creno-left, 8px);
+    width: min(320px, calc(100vw - 16px));
+    max-height: min(440px, calc(100dvh - 16px));
+    margin: 0;
+    padding: 12px;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 0.24);
+}
+.creno-dialog--day[open] { display: flex; flex-direction: column; gap: 10px; }
+.creno-dialog--day::backdrop { background: transparent; }
+.creno-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline-start: 4px; }
+.creno-dialog__head .creno-dialog__title { margin: 0; font-size: 1.0625em; }
+.creno-dialog__head .creno-dialog__title::first-letter { text-transform: uppercase; }
+.creno-calendar .creno-dialog__head > .creno-button.creno-button--icon { flex: none; order: 0; border-color: transparent; background: none; }
+.creno-calendar .creno-dialog__head > .creno-button.creno-button--icon:hover { background: var(--creno-subtle); }
+.creno-dialog--day > .creno-button { flex: none; }
+/* The list of the list view, without its frame: the themes already have their colors for it */
+.creno-calendar .creno-dialog--day .creno-list {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    margin: -4px;
+    padding: 4px; /* For the outline of the focus */
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+.creno-dialog--day .creno-event { gap: 0 8px; }
+.creno-dialog--day .creno-event__time { min-width: 100%; }
+@media (max-width: 640px) {
+    .creno-dialog--day {
+        inset: auto 0 0;
+        width: 100%;
+        max-width: none;
+        max-height: 75dvh;
+        padding-block-end: max(12px, env(safe-area-inset-bottom));
+        border-width: 1px 0 0;
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+    }
+    .creno-dialog--day::backdrop { background: rgb(0 0 0 / 0.4); }
+}
 
 /* ---------- Days ---------- */
 
@@ -577,7 +625,7 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.creno-list .creno-event__time { min-width: 140px; }
+.creno-list__day .creno-event__time { min-width: 140px; }
 .creno-list__empty { margin: 0; padding: 40px 16px; color: var(--creno-muted); text-align: center; }
 
 /* ---------- Planning ---------- */

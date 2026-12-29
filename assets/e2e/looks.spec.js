@@ -51,6 +51,14 @@ async function show(page, view) {
     await page.mouse.move(0, 0);
 }
 
+/** The window with all the events of a day, over the month. */
+async function showDay(page) {
+    await show(page, 'Month');
+    await page.locator('.creno-more').first().click();
+    await expect(page.locator('.creno-dialog--day .creno-event').first()).toBeVisible();
+    await page.mouse.move(0, 0);
+}
+
 for (const [name, surfaces] of Object.entries(THEMES)) {
     test.describe(name, () => {
         test('follows the dark mode, and a variable is easy to change', async ({ page }) => {
@@ -85,6 +93,9 @@ for (const [name, surfaces] of Object.entries(THEMES)) {
                     await show(page, view);
                     expect(await page.evaluate(compareOrders), `${view}, ${width}px`).toEqual([]);
                 }
+                await showDay(page);
+                expect(await page.evaluate(compareOrders), `window of a day, ${width}px`).toEqual([]);
+                await page.keyboard.press('Escape');
             }
         });
 
@@ -97,6 +108,8 @@ for (const [name, surfaces] of Object.entries(THEMES)) {
                     expect(count).toBeGreaterThan(20);
                     expect(bad, view).toEqual([]);
                 }
+                await showDay(page);
+                expect((await page.evaluate(readContrasts)).bad, 'window of a day').toEqual([]);
             });
         }
 

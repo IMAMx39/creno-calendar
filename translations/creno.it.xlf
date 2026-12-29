@@ -74,6 +74,10 @@
                 <source>creno.more.other</source>
                 <target>+{count} altri</target>
             </trans-unit>
+            <trans-unit id="creno.show_day">
+                <source>creno.show_day</source>
+                <target>Mostra il giorno</target>
+            </trans-unit>
             <trans-unit id="creno.new">
                 <source>creno.new</source>
                 <target>Nuovo</target>
