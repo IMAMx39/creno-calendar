@@ -657,12 +657,17 @@ export class Calendar {
             style: { top: percent((index + 1) * 60) },
         }));
 
+        /** @type {string[]} */
+        const widths = [];
         for (const column of columns) {
             const { day } = column;
+            const parts = layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day, undefined, dailyHours);
+            // Each of the events side by side keeps a readable width
+            widths.push(`max(var(--creno-day-width), ${Math.max(1, ...parts.map((part) => part.columns))} * var(--creno-event-width))`);
             column.element = h(
                 'div',
                 { class: classes('creno-time__day', { 'creno-day--today': day === this.today }) },
-                ...layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day, undefined, dailyHours).map((segment) => this.#columnEvent(segment)),
+                ...parts.map((segment) => this.#columnEvent(segment)),
             );
         }
         const heads = byResource
@@ -677,7 +682,7 @@ export class Calendar {
             { class: 'creno-scroller', 'data-creno-key': 'scroller', tabindex: 0, role: 'group', 'aria-label': this.title.textContent },
             h(
                 'div',
-                { class: `creno-time creno-time--${byResource ? 'resources' : this.view}`, style: { '--creno-columns': columns.length } },
+                { class: `creno-time creno-time--${byResource ? 'resources' : this.view}`, style: { '--creno-columns': columns.length, ...(byResource ? resourceWidths(widths) : {}) } },
                 h(
                     'div',
                     { class: 'creno-time__top' },
@@ -1472,6 +1477,15 @@ function resourceAfterDrop(event, { resource, isOpen }) {
     }
 
     return resource ? resource.id : event.resource;
+}
+
+/**
+ * Widths of the columns of the resources: at least the given ones, and the free space is shared.
+ *
+ * @param {string[]} widths
+ */
+function resourceWidths(widths) {
+    return { '--creno-tracks': widths.map((width) => `minmax(${width}, 1fr)`).join(' '), '--creno-widths': widths.join(' + ') };
 }
 
 /**
