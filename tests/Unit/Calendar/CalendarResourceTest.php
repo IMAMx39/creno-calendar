@@ -32,6 +32,17 @@ final class CalendarResourceTest extends TestCase
         self::assertArrayNotHasKey('color', $green->color(null)->toArray());
     }
 
+    public function testDescription(): void
+    {
+        $resource = CalendarResource::create(7, 'Awa');
+
+        self::assertSame(['id' => '7', 'title' => 'Awa', 'description' => 'Forklift driver'], $resource->description('Forklift driver')->toArray());
+        // The job of a person may not be known
+        foreach ([null, '', ' '] as $empty) {
+            self::assertSame(['id' => '7', 'title' => 'Awa'], $resource->description('Forklift driver')->description($empty)->toArray());
+        }
+    }
+
     #[DataProvider('provideInvalidResources')]
     public function testInvalidResourcesAreRejected(string $id, string $title, ?string $color, string $message): void
     {

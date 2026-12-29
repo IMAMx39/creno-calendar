@@ -4,8 +4,9 @@ import { DragGesture } from './drag.js';
 import { ResourceFilter } from './filter.js';
 import { KeyGesture } from './keys.js';
 import { mergeLabels, moreLabel } from './labels.js';
-import { isLong, layoutColumns, layoutList, layoutRows } from './layout.js';
-import { movePeriod, nextPeriod, resizePeriod, selectPeriod, seriesPeriod, stepPeriod } from './move.js';
+import { isLong, lastWorkingDay, layoutColumns, layoutList, layoutPlanning, layoutRows } from './layout.js';
+import { movePeriod, nextPeriod, resizeDays, resizePeriod, selectDays, selectPeriod, seriesPeriod, stepDays, stepPeriod } from './move.js';
+import { planningSlot, planningView } from './planning.js';
 import { SeriesDialog } from './series.js';
 
 /**
@@ -29,6 +30,7 @@ import { SeriesDialog } from './series.js';
  * @typedef {object} ResourceData room, person, vehicle… sent by PHP, see CalendarResource
  * @property {string} id
  * @property {string} title
+ * @property {string} [description] second line of its name in the planning view: a job, a number of seats…
  * @property {string} [color] for its events that do not have their own
  *
  * @typedef {import('./layout.js').CalendarEvent & Omit<EventData, 'start'|'end'>} DisplayedEvent
@@ -43,7 +45,7 @@ import { SeriesDialog } from './series.js';
  * @property {number} [snap] step of the moves, in minutes
  * @property {number} [defaultDuration] duration in minutes of a slot chosen with a click, and of an all-day event dropped
  *     at a time
- * @property {ResourceData[]|null} [resources] the day view has one column for each
+ * @property {ResourceData[]|null} [resources] the day view has one column for each, and the planning view one row
  * @property {string[]} [hiddenResources] ids of the resources that the user has hidden
  * @property {string} [timezone] time zone of the calendar, for the current time
  * @property {string} [locale] language of the dates
@@ -65,9 +67,10 @@ import { SeriesDialog } from './series.js';
  *
  * @typedef {import('./move.js').Period & { resource?: string }} Place dates and resource of an event
  *
- * @typedef {object} Column day, or resource in the day view
+ * @typedef {object} Column day, or resource in the day view; in the planning view, row of a resource
  * @property {WallTime} day
  * @property {ResourceData|null} [resource] undefined: the column of a day; null: the events without a known resource
+ * @property {boolean} [isOpen] in the planning view: with a null resource, whether the events have no resource at all
  * @property {HTMLElement} [element]
  *
  * @typedef {object} Row row of days: week of the month view, or "all day" row
@@ -106,7 +109,7 @@ const DRAG_CLASSES = {
 const SCROLL_MARGIN = 12;
 
 /**
- * Month, week, day and list calendar, without dependencies. Knows nothing about Stimulus or Symfony.
+ * Month, week, day, list and planning calendar, without dependencies. Knows nothing about Stimulus or Symfony.
  */
 export class Calendar {
     /** @type {DisplayedEvent[]} */
@@ -117,8 +120,10 @@ export class Calendar {
     #unfolded = new Set();
     /** @type {HTMLElement|null} */
     #scroller = null;
-    /** @type {Column[]} cells of the month, or columns of the time grid */
+    /** @type {Column[]} cells of the month, columns of the time grid, or rows of the planning */
     #columns = [];
+    /** @type {import('./planning.js').Planning|null} */
+    #planning = null;
     /** @type {Map<string, ResourceData>} */
     #resources;
     /** @type {Set<string>} ids of the resources that the user has hidden */
@@ -386,6 +391,7 @@ export class Calendar {
         this.#waiting = false;
         this.#rows = [];
         this.#columns = [];
+        this.#planning = null;
         const { view, formats } = this;
         const rows = viewRows(view, this.time, this.options);
 
@@ -394,6 +400,7 @@ export class Calendar {
             week: () => formats.period.formatRange(rows[0][0], rows[0][rows[0].length - 1]),
             day: () => formats.day.format(rows[0][0]),
             list: () => formats.month.format(this.time),
+            planning: () => formats.period.formatRange(rows[0][0], rows[0][rows[0].length - 1]),
         }[view]();
         for (const [name, element] of this.viewButtons) {
             element.setAttribute('aria-pressed', String(name === view));
@@ -407,6 +414,8 @@ export class Calendar {
         } else if (view === 'list') {
             this.#scroller = null;
             this.#renderList(rows[0], samePeriod);
+        } else if (view === 'planning') {
+            this.#renderPlanning(rows[0], samePeriod);
         } else {
             this.#renderTimeView(rows[0], samePeriod);
         }
@@ -525,6 +534,84 @@ export class Calendar {
     }
 
     /**
+     * Planning view: one row for each resource.
+     *
+     * @param {WallTime[]} days
+     * @param {boolean} samePeriod
+     */
+    #renderPlanning(days, samePeriod) {
+        const openDays = '.creno-planning__row--open > .creno-planning__days';
+        const previous = this.body.querySelector('.creno-scroller--planning');
+        // From one week to the next, the same people stay on the screen
+        const position = previous && { top: previous.scrollTop, left: previous.scrollLeft, open: previous.querySelector(openDays)?.scrollTop };
+        const planning = planningView({
+            days,
+            today: this.today,
+            events: this.#shownEvents(),
+            resources: this.#resources,
+            hidden: this.#hiddenResources,
+            labels: this.labels,
+            dayName: (day) => this.#weekDayName(day),
+            eventElement: (segment) => this.#planningEvent(segment),
+        });
+        const scroller = h(
+            'div',
+            { class: 'creno-scroller creno-scroller--planning', 'data-creno-key': 'scroller', tabindex: 0, role: 'group', 'aria-label': this.title.textContent },
+            planning.element,
+        );
+        this.#planning = planning;
+        this.#columns = planning.rows;
+        this.#scroller = scroller;
+        this.body.replaceChildren(scroller);
+
+        // The scrollbar of the events to assign must not shift their days
+        const open = /** @type {HTMLElement} */ (scroller.querySelector(openDays));
+        open.classList.toggle('creno-planning__days--scrolls', open.scrollHeight > open.clientHeight);
+        open.style.setProperty('--creno-scrollbar', `${open.offsetWidth - open.clientWidth}px`);
+        // An event moved with the keyboard must not stay under the top
+        scroller.style.setProperty('--creno-top', `${planning.top.offsetHeight}px`);
+        const heads = /** @type {HTMLElement[]} */ ([...scroller.querySelectorAll('.creno-head')]);
+        const today = Math.max(0, days.indexOf(this.today));
+        scroller.scrollTop = position?.top ?? 0;
+        open.scrollTop = (samePeriod ? position?.open : undefined) ?? 0;
+        scroller.scrollLeft = (samePeriod ? position?.left : undefined) ?? heads[today].offsetLeft - heads[0].offsetLeft;
+    }
+
+    /** @param {import('./layout.js').RowSegment} segment */
+    #planningEvent(segment) {
+        const { event, row, column, span, isStart, isEnd } = segment;
+
+        return this.#event(segment, isEnd, {
+            class: classes('creno-event', {
+                'creno-event--long': span > 1,
+                'creno-event--continues-before': !isStart,
+                'creno-event--continues-after': !isEnd,
+            }),
+            style: { 'grid-column': `${column + 1} / span ${span}`, 'grid-row': row + 1 },
+        }, [
+            eventTitle(event),
+            ' ',
+            h('span', { class: 'creno-event__time', text: event.allDay ? this.labels.allDay : this.#dailyHours(event) }),
+            ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
+        ]);
+    }
+
+    /**
+     * Hours of each day of an event: "8:00 – 16:00" for a mission of four days, "21:00 – 5:00" for a night.
+     *
+     * @param {DisplayedEvent} event
+     */
+    #dailyHours(event) {
+        const { time } = this.formats;
+        const end = event.end - lastWorkingDay(event) + startOfDay(event.start);
+
+        // The end of a night is on another day: formatRange() would add the dates
+        return startOfDay(end) === startOfDay(event.start)
+            ? time.formatRange(event.start, end)
+            : `${time.format(event.start)} – ${time.format(end)}`;
+    }
+
+    /**
      * Week and day views.
      *
      * @param {WallTime[]} days
@@ -533,7 +620,7 @@ export class Calendar {
     #renderTimeView(days, samePeriod) {
         const { formats, labels } = this;
         // To read before the element leaves the page
-        const position = this.#scroller && { top: this.#scroller.scrollTop, left: this.#scroller.scrollLeft };
+        const position = this.#scroller?.isConnected && !this.#scroller.matches('.creno-scroller--planning') && { top: this.#scroller.scrollTop, left: this.#scroller.scrollLeft };
         const events = this.#shownEvents();
         /** @type {Column[]} */
         const columns = this.#timeColumns(days, events);
@@ -566,10 +653,7 @@ export class Calendar {
             : days.map((day) => h(
                 'div',
                 { class: classes('creno-head', { 'creno-day--today': day === this.today }) },
-                this.#dayName(day, [
-                    h('span', { class: 'creno-head__weekday', text: formats.weekday.format(day) }),
-                    h('span', { class: 'creno-day__number', text: formats.number.format(new Date(day).getUTCDate()) }),
-                ]),
+                this.#weekDayName(day),
             ));
         const scroller = h(
             'div',
@@ -635,6 +719,20 @@ export class Calendar {
         }
 
         return columns.length === 0 ? [{ day }] : columns;
+    }
+
+    /**
+     * Name of a day above its column.
+     *
+     * @param {WallTime} day
+     */
+    #weekDayName(day) {
+        const { formats } = this;
+
+        return this.#dayName(day, [
+            h('span', { class: 'creno-head__weekday', text: formats.weekday.format(day) }),
+            h('span', { class: 'creno-day__number', text: formats.number.format(new Date(day).getUTCDate()) }),
+        ]);
     }
 
     /** @param {ResourceData|null} resource */
@@ -746,9 +844,10 @@ export class Calendar {
 
     /** @param {Place} place */
     #placeText(place) {
-        const resource = this.#resources.get(place.resource ?? '');
+        const isOpen = this.view === 'planning' && place.resource === undefined;
+        const resource = isOpen ? this.labels.unassigned : this.#resources.get(place.resource ?? '')?.title;
 
-        return [this.#periodText(place), resource?.title].filter(Boolean).join(', ');
+        return [this.#periodText(place), resource].filter(Boolean).join(', ');
     }
 
     /**
@@ -839,8 +938,18 @@ export class Calendar {
     /** @param {Drag} drag */
     #clickSlot({ type, from }) {
         if (type === 'select') {
-            this.#select({ ...selectPeriod(from, null, this.options), resource: from.column.resource?.id });
+            this.#select({ ...this.#chosenPeriod(from, null), resource: from.column.resource?.id });
         }
+    }
+
+    /**
+     * Slot of a new event.
+     *
+     * @param {import('./move.js').Slot} from
+     * @param {import('./move.js').Slot|null} to null for a click
+     */
+    #chosenPeriod(from, to) {
+        return (this.#planning ? selectDays : selectPeriod)(from, to, this.options);
     }
 
     // ---------- Moves ----------
@@ -932,29 +1041,31 @@ export class Calendar {
         const period = /** @type {Place} */ (drag.period);
         const columns = this.#dropColumns(drag);
         const byResource = columns[0].resource !== undefined;
+        const isPlanning = this.view === 'planning';
         const right = getComputedStyle(this.body).direction === 'rtl' ? -x : x;
-        const next = {
-            ...stepPeriod(period, { x: byResource ? 0 : right, y, resize }, {
-                ...this.options,
-                days: viewRows(this.view, this.time, this.options).flat(),
-                isMonth: this.view === 'month',
-            }),
-            resource: period.resource,
-        };
-        if (byResource && right !== 0 && !resize) {
+        const options = { ...this.options, days: viewRows(this.view, this.time, this.options).flat(), isMonth: this.view === 'month' || isPlanning };
+        const { start, end, allDay } = isPlanning && resize
+            ? stepDays({ ...drag.event, ...period }, right || y, options)
+            : stepPeriod(period, { x: byResource && !isPlanning ? 0 : right, y: isPlanning ? 0 : y, resize }, options);
+        const next = { start, end, allDay, resource: period.resource };
+        // The resources are side by side in the day view, and under each other in the planning
+        const shift = isPlanning ? y : right;
+        if (byResource && shift !== 0 && !resize) {
             const index = columns.findIndex((column) => isInColumn(period, column, this.#resources));
-            next.resource = resourceAfterDrop(drag.event, columns[index + right] ?? columns[index]);
+            next.resource = resourceAfterDrop(drag.event, columns[index + shift] ?? columns[index]);
         }
-        if (isSamePeriod(next, period)) {
+        // A night of the Sunday before ends on Monday, but the planning does not show it
+        if (isSamePeriod(next, period) || (this.#planning && layoutPlanning([{ ...drag.event, ...next }], this.#planning.days).segments.length === 0)) {
             return;
         }
         drag.period = next;
         this.#drawPreview(drag);
         drag.preview[0]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         // The day only when it changes: the time comes first
-        const sameDay = !next.allDay && startOfDay(next.start) === startOfDay(period.start);
+        const sameDay = !isPlanning && !next.allDay && startOfDay(next.start) === startOfDay(period.start);
         if (next.resource !== period.resource) {
-            this.#announce(this.#resources.get(next.resource ?? '')?.title ?? this.labels.noResource);
+            const other = !isPlanning ? this.labels.noResource : next.resource === undefined ? this.labels.unassigned : this.labels.otherResources;
+            this.#announce(this.#resources.get(next.resource ?? '')?.title ?? other);
         } else {
             this.#announce(sameDay ? this.formats.time.formatRange(next.start, next.end) : this.#periodText(next));
         }
@@ -986,15 +1097,19 @@ export class Calendar {
      */
     #grabSlot(pointer) {
         const target = /** @type {Element} */ (pointer.target);
-        const cell = target.closest('.creno-day, .creno-allday__day, .creno-time__day');
+        const cell = target.closest('.creno-day, .creno-allday__day, .creno-time__day, .creno-planning__day');
         if (!this.options.onSelect || cell === null || target.closest('.creno-event, button') !== null) {
             return null;
         }
         const from = this.#slotAt({ x: pointer.clientX, y: pointer.clientY }, !cell.matches('.creno-time__day'));
+        if (from.column.isOpen === false && from.column.resource === null) {
+            // Row of the unknown resources: nobody to give the event to
+            return null;
+        }
 
         return {
             type: 'select',
-            event: { id: '', title: this.labels.new, ...selectPeriod(from, null, this.options), resource: from.column.resource?.id },
+            event: { id: '', title: this.labels.new, ...this.#chosenPeriod(from, null), resource: from.column.resource?.id },
             from,
             line: 0,
             period: null,
@@ -1003,13 +1118,13 @@ export class Calendar {
     }
 
     /**
-     * Columns where an event can be dropped. The one of the events without a resource only takes back its own: it is not
-     * always there, and PHP would not know what to do with an event that loses its resource.
+     * Columns where an event can be dropped. In the day view, the one of the events without a resource only takes back its
+     * own: it is not always there. In the planning, the row of the events to assign takes them all: someone may withdraw.
      *
      * @param {Drag} drag
      */
     #dropColumns({ type, event }) {
-        return this.#columns.filter((column) => type !== 'move' || column.resource !== null || isInColumn(event, column, this.#resources));
+        return this.#columns.filter((column) => type !== 'move' || column.resource !== null || column.isOpen || isInColumn(event, column, this.#resources));
     }
 
     /**
@@ -1021,6 +1136,9 @@ export class Calendar {
      * @returns {import('./move.js').Slot & { column: Column }}
      */
     #slotAt({ x, y }, inRow, columns = this.#columns) {
+        if (this.#planning) {
+            return planningSlot({ x, y }, this.#planning, columns);
+        }
         let nearest = { distance: Infinity, column: columns[0], rect: /** @type {DOMRect|null} */ (null) };
         for (const column of columns) {
             const rect = /** @type {HTMLElement} */ (column.element).getBoundingClientRect();
@@ -1070,8 +1188,8 @@ export class Calendar {
             const to = this.#slotAt(point, drag.type === 'move' ? undefined : drag.from.minutes === null, this.#dropColumns(drag));
             period = {
                 move: () => ({ ...movePeriod(drag.event, drag.from, to, this.options), resource: resourceAfterDrop(drag.event, to.column) }),
-                resize: () => ({ ...resizePeriod(drag.event, drag.from, to, this.options), resource: drag.event.resource }),
-                select: () => ({ ...selectPeriod(drag.from, to, this.options), resource: drag.event.resource }),
+                resize: () => ({ ...(this.#planning ? resizeDays(drag.event, (to.day - drag.from.day) / DAY) : resizePeriod(drag.event, drag.from, to, this.options)), resource: drag.event.resource }),
+                select: () => ({ ...this.#chosenPeriod(drag.from, to), resource: drag.event.resource }),
             }[drag.type]();
         }
         if (isSamePeriod(period, drag.period)) {
@@ -1105,6 +1223,19 @@ export class Calendar {
             parent.append(element);
             drag.preview.push(element);
         };
+        if (this.#planning) {
+            const { segments } = layoutPlanning([event], this.#planning.days);
+            for (const column of this.#columns.filter((other) => isInColumn(event, other, this.#resources))) {
+                const parent = /** @type {HTMLElement} */ (column.element);
+                for (const segment of segments) {
+                    const element = this.#planningEvent(segment);
+                    // The row of the events to assign may have scrolled
+                    element.style.top = `${parent.scrollTop}px`;
+                    add(parent, element);
+                }
+            }
+            return;
+        }
         if (this.view !== 'month' && !isLong(event)) {
             for (const column of this.#columns.filter((other) => isInColumn(event, other, this.#resources))) {
                 layoutColumns([event], column.day).forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#columnEvent(segment)));
@@ -1129,8 +1260,8 @@ export class Calendar {
         }
         const frame = this.#scroller.getBoundingClientRect();
         // The hours are under the "all day" row, and the days after the names of the hours
-        const top = this.#rows[0].element.parentElement.getBoundingClientRect().bottom;
-        const side = /** @type {HTMLElement} */ (this.#scroller.querySelector('.creno-time__side')).getBoundingClientRect();
+        const top = (this.#planning?.top ?? this.#rows[0].element.parentElement).getBoundingClientRect().bottom;
+        const side = /** @type {HTMLElement} */ (this.#scroller.querySelector('.creno-time__side, .creno-planning__side')).getBoundingClientRect();
         const isRtl = side.left > frame.left + frame.width / 2;
         /** Pixels for a frame: faster near the edge. */
         const speed = (value, min, max) => (value < min + EDGE ? -Math.min(min + EDGE - value, EDGE) : Math.max(0, Math.min(value - max + EDGE, EDGE))) / 4;
@@ -1232,7 +1363,7 @@ export class Calendar {
 
     #updateNow() {
         this.#nowLine.remove();
-        if (this.view !== 'month') {
+        if (this.view !== 'month' && this.view !== 'planning') {
             this.#nowLine.style.setProperty('top', percent((this.now() - this.today) / MINUTE));
             const column = this.#columns.find(({ day }) => day === this.today);
             // With resources, all the columns are today
@@ -1246,9 +1377,12 @@ export class Calendar {
  * @param {Column} column
  * @param {Map<string, ResourceData>} resources
  */
-function isInColumn(event, { resource }, resources) {
+function isInColumn(event, { resource, isOpen }, resources) {
     if (resource === undefined) {
         return true;
+    }
+    if (resource === null && isOpen !== undefined && isOpen !== (event.resource === undefined)) {
+        return false;
     }
 
     return resource === null ? !resources.has(event.resource ?? '') : event.resource === resource.id;
@@ -1259,7 +1393,11 @@ function isInColumn(event, { resource }, resources) {
  * @param {Column} column
  * @returns {string|undefined}
  */
-function resourceAfterDrop(event, { resource }) {
+function resourceAfterDrop(event, { resource, isOpen }) {
+    if (isOpen) {
+        return undefined;
+    }
+
     return resource ? resource.id : event.resource;
 }
 

@@ -1,5 +1,5 @@
 import { DAY, HOUR, MINUTE, isWeekend, snap, startOfDay } from './dates.js';
-import { isLong } from './layout.js';
+import { isLong, lastWorkingDay } from './layout.js';
 
 /**
  * New dates of an event that is dragged, or dates of the slot that is chosen: pure functions, which never change the
@@ -94,6 +94,52 @@ export function resizePeriod({ start, end, allDay }, from, to, options) {
 }
 
 /**
+ * Moves the last day of an event in the planning view. The hours of each day do not change: see lastWorkingDay().
+ *
+ * @param {CalendarEvent} event
+ * @param {number} days
+ * @returns {Period}
+ */
+export function resizeDays(event, days) {
+    const { start, end, allDay } = event;
+    if (allDay) {
+        return { start, end: Math.max(end + days * DAY, start + DAY), allDay };
+    }
+    const first = startOfDay(start);
+    const last = lastWorkingDay(event);
+    const next = Math.max(last + days * DAY, first);
+
+    return { start, end: next === last ? end : next + dailyEnd(start - first, end - startOfDay(end)), allDay };
+}
+
+/**
+ * Same with an arrow of the keyboard, inside the days shown.
+ *
+ * @param {CalendarEvent} event
+ * @param {number} step 1 or -1
+ * @param {{ days: WallTime[], weekends: boolean }} options
+ * @returns {Period} the same dates when the event cannot go further
+ */
+export function stepDays(event, step, { days, weekends }) {
+    /** @param {Period} period */
+    const last = (period) => (period.allDay ? period.end - DAY : lastWorkingDay(period));
+    let shift = step;
+    let next = resizeDays(event, shift);
+    while (!weekends && isWeekend(last(next)) && last(next) > startOfDay(event.start)) {
+        // From Friday to Monday
+        shift += step;
+        next = resizeDays(event, shift);
+    }
+
+    return last(next) <= Math.max(last(event), days[days.length - 1]) ? next : event;
+}
+
+/** End of a day of work, from its midnight. A night ends on the next day. */
+function dailyEnd(start, end) {
+    return end <= start ? end + DAY : end;
+}
+
+/**
  * Moves an event with an arrow of the keyboard, or changes its end. Like the mouse, it stays in the period shown.
  *
  * @param {Period} period
@@ -150,6 +196,32 @@ export function selectPeriod(from, to, options) {
 }
 
 /**
+ * Days chosen by the user in the planning view, from the first hour shown.
+ *
+ * @param {Slot} from
+ * @param {Slot|null} to null for a click
+ * @param {{ scrollTime: string, defaultDuration: number }} options
+ * @returns {Period}
+ */
+export function selectDays(from, to, { scrollTime, defaultDuration }) {
+    const day = to?.day ?? from.day;
+    const start = minutesOf(scrollTime) * MINUTE;
+
+    return {
+        start: Math.min(from.day, day) + start,
+        end: Math.max(from.day, day) + start + defaultDuration * MINUTE,
+        allDay: false,
+    };
+}
+
+/** @param {string} time "08:30" */
+function minutesOf(time) {
+    const [hour, minute] = time.split(':').map(Number);
+
+    return hour * 60 + minute;
+}
+
+/**
  * Slot of the "New" button: the next hour if today is shown, otherwise the first day at the first hour shown.
  *
  * @param {WallTime[]} days
@@ -158,10 +230,9 @@ export function selectPeriod(from, to, options) {
  * @returns {Period}
  */
 export function nextPeriod(days, now, { scrollTime, defaultDuration }) {
-    const [hour, minute] = scrollTime.split(':').map(Number);
     const start = days.includes(startOfDay(now))
         ? (Math.floor(now / HOUR) + 1) * HOUR
-        : days[0] + hour * HOUR + minute * MINUTE;
+        : days[0] + minutesOf(scrollTime) * MINUTE;
 
     return { start, end: start + defaultDuration * MINUTE, allDay: false };
 }

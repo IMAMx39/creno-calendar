@@ -2,6 +2,21 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## 0.5.0 — 2026-12-29
+
+To update: `composer require imamx95/creno-calendar:^0.5`, then `php bin/console cache:clear`.
+
+### Added
+
+- A planning view for staff: one row for each resource and one column for each day of the week, with the events that nobody has
+  yet at the top. A night stays on the day when it starts. It is not offered by default, and needs the `resources` option:
+  `views: [week, planning]`. An event can go to another day, to another resource, or both, with the mouse, a finger or the
+  keyboard (Alt + arrows). It keeps its hours. Back at the top, it no longer has a resource: `$change->resource` is `null`.
+  Its end can be moved day by day, and a click or a drag on empty days opens the form with the person and the days.
+- A `theme` option in `creno.yaml`: `trame`, `brise`, `encre`, `mosaique`, `bootstrap` or `tailwind`. No CSS to import any more, and
+  a strict Content-Security-Policy accepts it. It needs AssetMapper; importing the CSS file still works.
+- `CalendarResource::description()`: a second line under the name in this view, such as a job.
+
 ## 0.4.0 — 2026-12-28
 
 To update: `composer require imamx95/creno-calendar:^0.4`, then `php bin/console cache:clear`.

@@ -6,6 +6,7 @@ namespace Imamx95\Creno\Tests\Integration;
 
 use Imamx95\Creno\Calendar\CalendarResource;
 use Imamx95\Creno\Tests\Integration\Fixtures\TestKernel;
+use Imamx95\Creno\Twig\CrenoRuntime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -104,11 +105,14 @@ final class TwigTest extends TestCase
                 'week' => 'Week',
                 'day' => 'Day',
                 'list' => 'List',
+                'planning' => 'Planning',
                 'noEvents' => 'No events',
                 'allDay' => 'All day',
                 'resources' => 'Resources',
                 'allResources' => 'All',
                 'noResource' => 'No resource',
+                'unassigned' => 'Unassigned',
+                'otherResources' => 'Other resources',
                 'moreOne' => '+{count} more',
                 'moreOther' => '+{count} more',
                 'new' => 'New',
@@ -174,20 +178,55 @@ final class TwigTest extends TestCase
         );
     }
 
+    #[DataProvider('provideThemes')]
+    public function testTheme(string $theme): void
+    {
+        self::assertFileExists(\dirname(__DIR__, 2)."/assets/src/styles/creno-$theme.css");
+        $html = self::render($this->boot(['theme' => $theme]), "{{ creno_calendar('/e') }}");
+
+        self::assertMatchesRegularExpression("#^<link rel=\"stylesheet\" href=\"/assets/@imamx95/creno-calendar/styles/creno-$theme-[\\w-]+\\.css\">\\s*<div#", $html);
+        self::assertSame('/e', self::options($html)['eventsUrl']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideThemes(): iterable
+    {
+        foreach (CrenoRuntime::THEMES as $theme) {
+            yield $theme => [$theme];
+        }
+    }
+
+    public function testNoThemeByDefault(): void
+    {
+        self::assertStringNotContainsString('<link', self::render($this->boot(), "{{ creno_calendar('/e') }}"));
+    }
+
+    public function testThemeWithoutAssetMapper(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('add "import \'@imamx95/creno-calendar/styles/creno-brise.css\';" to your JavaScript');
+
+        self::render($this->boot(['theme' => 'brise'], ['asset_mapper' => ['enabled' => false]]), "{{ creno_calendar('/e') }}");
+    }
+
     public function testResources(): void
     {
         $container = $this->boot();
         $template = "{{ creno_calendar('/e', resources: rooms) }}";
         $rooms = (static function (): iterable {
-            yield 'a' => CalendarResource::create(7, 'Atlas')->color('green');
+            yield 'a' => CalendarResource::create(7, 'Atlas')->color('green')->description('12 seats');
             yield 'b' => CalendarResource::create('cobalt', '</script> Cobalt');
         })();
 
         self::assertSame(
-            [['id' => '7', 'title' => 'Atlas', 'color' => 'green'], ['id' => 'cobalt', 'title' => '</script> Cobalt']],
+            [['id' => '7', 'title' => 'Atlas', 'description' => '12 seats', 'color' => 'green'], ['id' => 'cobalt', 'title' => '</script> Cobalt']],
             self::options(self::render($container, $template, ['rooms' => $rooms]))['resources'],
         );
         self::assertSame([], self::options(self::render($container, $template, ['rooms' => []]))['resources']);
+        // A team can open its planning before it has anyone
+        self::assertSame('planning', self::options(self::render($container, "{{ creno_calendar('/e', views: ['planning'], view: 'planning', resources: []) }}"))['view']);
     }
 
     /**
@@ -288,10 +327,11 @@ final class TwigTest extends TestCase
         yield 'list not offered' => ["'/e', view: 'list'", 'The "view" option is "list", but "views" only contains "month", "week", "day".'];
         yield 'unknown option' => ["'/e', colour: 'red'", 'Unknown argument "colour"'];
         yield 'time zone' => ["'/e', timezone: 'UTC'", 'Unknown argument "timezone"'];
-        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day", "list".'];
+        yield 'unknown view' => ["'/e', view: 'year'", 'Unknown view "year" in the "view" option. Possible values: "month", "week", "day", "list", "planning".'];
         yield 'view not offered' => ["'/e', views: ['week']", 'The "view" option is "month", but "views" only contains "week".'];
-        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day", "list".'];
+        yield 'no view' => ["'/e', views: []", 'The "views" option needs at least one view: "month", "week", "day", "list", "planning".'];
         yield 'unknown view in the list' => ["'/e', views: ['month', 3]", 'Unknown view 3 in the "views" option.'];
+        yield 'planning without resources' => ["'/e', view: 'week', views: ['week', 'planning']", 'The "planning" view shows one row for each resource: give the "resources" option'];
         yield 'view listed twice' => ["'/e', views: ['month', 'month']", 'only be listed once'];
         yield 'frame with a space' => ["'/e', frame: 'my frame'", 'The "frame" option must be the id of a Turbo Frame, "my frame" given.'];
         yield 'empty frame' => ["'/e', frame: ''", 'The "frame" option must be the id of a Turbo Frame'];

@@ -11,8 +11,8 @@ namespace Imamx95\Creno\Calendar;
  */
 final readonly class CalendarOptions
 {
-    public const VIEWS = ['month', 'week', 'day', 'list'];
-    /** The list is optional: it does not appear by itself in the calendars that exist. */
+    public const VIEWS = ['month', 'week', 'day', 'list', 'planning'];
+    /** The others are optional: they do not appear by themselves in the calendars that exist. */
     public const DEFAULT_VIEWS = ['month', 'week', 'day'];
     public const MAX_DURATION = 1440;
 

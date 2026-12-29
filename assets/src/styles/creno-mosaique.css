@@ -77,6 +77,14 @@
     background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--creno-hour-height) - 1px), var(--creno-border) 0 var(--creno-hour-height)) var(--creno-surface);
 }
 
+/* ---------- Planning: a band for each person ---------- */
+
+.creno-calendar :is(.creno-planning__top, .creno-planning__top > .creno-planning__side) { border: 0; background: var(--creno-board); box-shadow: none; }
+.creno-calendar .creno-planning__row { border: 0; }
+/* No space on the sides: the events would show through it when the week scrolls */
+.creno-calendar .creno-planning__top ~ .creno-planning__row { margin-top: 6px; }
+.creno-calendar .creno-planning__row:has(.creno-event--preview) > .creno-planning__side { background: color-mix(in srgb, var(--creno-accent) 28%, var(--creno-surface)); }
+
 /* ---------- Events ---------- */
 
 .creno-calendar .creno-event { border: 1px solid transparent; border-radius: 8px; line-height: 20px; }

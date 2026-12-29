@@ -24,7 +24,7 @@ final class Kernel extends BaseKernel
 {
     use MicroKernelTrait;
 
-    public function __construct()
+    public function __construct(private readonly ?string $theme = null)
     {
         parent::__construct('e2e', true);
     }
@@ -50,7 +50,7 @@ final class Kernel extends BaseKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/creno-e2e/'.md5(__DIR__).'/cache';
+        return sys_get_temp_dir().'/creno-e2e/'.md5(__DIR__).'/cache'.$this->theme;
     }
 
     public function getLogDir(): string
@@ -95,11 +95,12 @@ final class Kernel extends BaseKernel
         $container->import(\dirname((string) (new \ReflectionClass(TwigBundle::class))->getFileName()).'/Resources/config/importmap.php');
         $container->extension('twig', ['default_path' => __DIR__.'/templates']);
         $container->extension('twig_component', ['anonymous_template_directory' => 'components/', 'defaults' => []]);
-        $container->extension('creno', ['timezone' => 'Europe/Paris']);
+        $container->extension('creno', ['timezone' => 'Europe/Paris', 'theme' => $this->theme]);
 
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(E2EController::class)->public()->tag('controller.service_arguments');
         $services->set(RoomController::class)->public()->tag('controller.service_arguments');
+        $services->set(StaffController::class)->public()->tag('controller.service_arguments');
         $services->set(MeetingController::class)->public()->tag('controller.service_arguments');
         $services->set(Counter::class);
     }
@@ -108,6 +109,7 @@ final class Kernel extends BaseKernel
     {
         $routes->import(E2EController::class, 'attribute');
         $routes->import(RoomController::class, 'attribute');
+        $routes->import(StaffController::class, 'attribute');
         $routes->import(MeetingController::class, 'attribute');
         $routes->import('@LiveComponentBundle/config/routes.php')->prefix('/_components');
     }

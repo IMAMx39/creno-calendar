@@ -55,7 +55,8 @@
 .creno-calendar :is(.creno-month, .creno-list, .creno-scroller) { border-color: transparent; }
 .creno-calendar .creno-month__head span { padding: 12px 12px 8px; }
 .creno-calendar .creno-day { padding-inline-start: 8px; }
-.creno-calendar :is(.creno-day + .creno-day, .creno-head + .creno-head, .creno-allday__day + .creno-allday__day) { border-inline-start: 0; }
+.creno-calendar :is(.creno-day + .creno-day, .creno-head + .creno-head, .creno-allday__day + .creno-allday__day, .creno-planning__day + .creno-planning__day) { border-inline-start: 0; }
+.creno-calendar .creno-planning__side { border-inline-end: 0; }
 .creno-calendar .creno-time__day + .creno-time__day { border-inline-start: 6px solid transparent; }
 .creno-calendar .creno-day--outside { background: none; }
 .creno-calendar .creno-day--today .creno-day__number,

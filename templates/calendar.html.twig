@@ -1,7 +1,10 @@
 {#
     Rendered by {{ creno_calendar(…) }}. The Stimulus controller draws the calendar inside.
     data-live-ignore: a Live Component must not erase what was drawn when it renders again.
+    The style sheet is a file of the application: a strict Content-Security-Policy accepts it.
 #}
+{% if stylesheet %}<link rel="stylesheet" href="{{ stylesheet }}">
+{% endif %}
 <div
     class="creno-calendar"
     role="region"

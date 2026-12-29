@@ -8,6 +8,8 @@ use Imamx95\Creno\Calendar\CalendarOptions;
 use Imamx95\Creno\Calendar\CalendarResource;
 use Imamx95\Creno\Calendar\EventSerializer;
 use Imamx95\Creno\Calendar\Url;
+use Symfony\Bridge\Twig\Extension\AssetExtension;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 use Twig\Extension\RuntimeExtensionInterface;
@@ -18,6 +20,9 @@ use Twig\Extension\RuntimeExtensionInterface;
 final class CrenoRuntime implements RuntimeExtensionInterface
 {
     public const TRANSLATION_DOMAIN = 'creno';
+
+    /** Style sheets of assets/src/styles: creno-{name}.css. */
+    public const THEMES = ['trame', 'brise', 'encre', 'mosaique', 'bootstrap', 'tailwind'];
 
     /**
      * Interface labels: name => [translation key, default text without translation].
@@ -31,12 +36,16 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         'week' => ['creno.week', 'Week'],
         'day' => ['creno.day', 'Day'],
         'list' => ['creno.list', 'List'],
+        'planning' => ['creno.planning', 'Planning'],
         'noEvents' => ['creno.no_events', 'No events'],
         'allDay' => ['creno.all_day', 'All day'],
         // An application can translate them again: "Rooms", "Team"…
         'resources' => ['creno.resources', 'Resources'],
         'allResources' => ['creno.resources.all', 'All'],
         'noResource' => ['creno.resources.none', 'No resource'],
+        // Planning view: the events without a resource, and the ones whose resource is not in the list
+        'unassigned' => ['creno.resources.unassigned', 'Unassigned'],
+        'otherResources' => ['creno.resources.other', 'Other resources'],
         // {count} is replaced by JavaScript, which knows the number of hidden events
         'moreOne' => ['creno.more.one', '+{count} more'],
         'moreOther' => ['creno.more.other', '+{count} more'],
@@ -60,13 +69,14 @@ final class CrenoRuntime implements RuntimeExtensionInterface
     ];
 
     /**
-     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int} $config
+     * @param array{timezone: string|null, views: list<string>, view: string, first_day: int, weekends: bool, scroll_time: string, snap: int, default_duration: int, theme: string|null} $config
      */
     public function __construct(
         private readonly Environment $twig,
         private readonly EventSerializer $serializer,
         private readonly array $config,
         private readonly ?TranslatorInterface $translator = null,
+        private readonly ?AssetMapperInterface $assetMapper = null,
     ) {
     }
 
@@ -80,7 +90,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
      * @param string|null                     $frame      id of the Turbo Frame where the events and the creation form are opened, which
      *                                                    may be in a <dialog>; null = whole page
      * @param array<string>|null              $views
-     * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns; null = none
+     * @param iterable<CalendarResource>|null $resources  rooms, people, vehicles…, in the order of the columns and rows; null = none
      * @param string|null                     $refreshUrl URL of a Mercure hub, given by mercure(): the events are loaded again after
      *                                                    each update; null = no real time
      */
@@ -111,10 +121,14 @@ final class CrenoRuntime implements RuntimeExtensionInterface
             $snap ?? $this->config['snap'],
             $defaultDuration ?? $this->config['default_duration'],
         );
+        if (null === $resources && \in_array('planning', $options->views, true)) {
+            throw new \InvalidArgumentException('The "planning" view shows one row for each resource: give the "resources" option, or remove "planning" from the "views" of this calendar.');
+        }
         $labels = $this->labels();
 
         return $this->twig->render('@Creno/calendar.html.twig', [
             'label' => $labels['calendar'],
+            'stylesheet' => $this->stylesheet(),
             'options' => [
                 'eventsUrl' => self::checkUrl('events', $events),
                 'createUrl' => null === $createUrl ? null : self::checkUrl('create_url', $createUrl),
@@ -133,7 +147,7 @@ final class CrenoRuntime implements RuntimeExtensionInterface
     /**
      * @param iterable<mixed> $resources
      *
-     * @return list<array{id: string, title: string, color?: string}>
+     * @return list<array{id: string, title: string, description?: string, color?: string}>
      */
     private static function resources(iterable $resources): array
     {
@@ -150,6 +164,25 @@ final class CrenoRuntime implements RuntimeExtensionInterface
         }
 
         return $data;
+    }
+
+    /**
+     * Public URL of the style sheet of the theme.
+     */
+    private function stylesheet(): ?string
+    {
+        $theme = $this->config['theme'];
+        if (null === $theme) {
+            return null;
+        }
+        $path = \sprintf('@imamx95/creno-calendar/styles/creno-%s.css', $theme);
+        $publicPath = $this->assetMapper?->getPublicPath($path);
+        if (null === $publicPath) {
+            throw new \LogicException(\sprintf('The "theme" option of "creno" needs AssetMapper. With Webpack Encore, remove this option and add "import \'%s\';" to your JavaScript.', $path));
+        }
+
+        // With symfony/asset, asset() adds the base path or the CDN of the application
+        return $this->twig->hasExtension(AssetExtension::class) ? $this->twig->getExtension(AssetExtension::class)->getAssetUrl($path) : $publicPath;
     }
 
     private static function checkUrl(string $option, string $url): string

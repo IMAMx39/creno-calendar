@@ -97,6 +97,7 @@ has the complete code.
 | Move events, and refuse some moves with a message | "Moving events" |
 | Create an event with a click, a form in a dialog | "Creating and opening events" |
 | One column for each room, person or machine | "Rooms, people, vehicles" |
+| Who works where this week: one row for each person, shifts to fill | "Staff planning", from version 0.5 |
 | Events every week or every month | "Recurring events" |
 | See the changes of the other users without reloading | "Real time", from version 0.3 |
 | A list of the events, easier to read on a phone | "Configuration", the `list` view, from version 0.3 |
@@ -104,7 +105,7 @@ has the complete code.
 | Holidays and whole days | "All-day events" |
 | Users in another time zone than the server | "Time zones" |
 | Hours, first day, weekends | "Configuration" |
-| Another look, other colors | "Customizing the look", its themes from version 0.4 |
+| Another look, other colors | "Customizing the look", its themes from version 0.4, and the `theme` option from version 0.5 |
 
 If two events must not overlap, read [references/conflicts.md](references/conflicts.md) first: Creno never looks for conflicts,
 and the repeated events make the obvious query wrong.
@@ -118,6 +119,8 @@ and the repeated events make the obvious query wrong.
 - **Check the ids that come from the browser.** `$change->resource` and `$range->resource` can be any text. Look the room up, and
   refuse the change if it does not exist or if the user may not book it. `$change->occurrence` can be any day: check that the
   series has it.
+- **In the `planning` view, `$change->resource` can be `null`.** The person put the event back in the “Unassigned” row: remove its
+  resource, do not refuse it or keep the old one.
 - **The `move` action returns `acceptChange()` or `rejectChange('The reason')`.** A redirect or an HTML page counts as a failure,
   and the event goes back.
 - **Keep the `EventChange $change` argument.** It protects the action from the requests of other sites (CSRF). An action that
@@ -135,6 +138,7 @@ and the repeated events make the obvious query wrong.
 | A moved event goes back without a clear reason | The answer of the request in the network tab: the console says what Creno expected |
 | "Recurring events need the rlanvin/php-rrule package", or an error about the period to show | `composer require rlanvin/php-rrule`, and give the period: `calendarEvents($events, $range)` |
 | The colors do not change with `--creno-…` variables on `:root` | A bug of 0.1.0, where the style sheet of Creno wins. Update to 0.2.0 or later, or put the variables on `body` |
+| An error says that the "planning" view needs the "resources" option | Give `resources: …` to `creno_calendar()`, even an empty list |
 | The hours are shifted | The time zone of PHP. See "Time zones" in the README |
 
 ## Finish
