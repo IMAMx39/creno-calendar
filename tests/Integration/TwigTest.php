@@ -225,7 +225,7 @@ final class TwigTest extends TestCase
             self::options(self::render($container, $template, ['rooms' => $rooms]))['resources'],
         );
         self::assertSame([], self::options(self::render($container, $template, ['rooms' => []]))['resources']);
-        // An agency can open its planning before it has anyone
+        // A team can open its planning before it has anyone
         self::assertSame('planning', self::options(self::render($container, "{{ creno_calendar('/e', views: ['planning'], view: 'planning', resources: []) }}"))['view']);
     }
 

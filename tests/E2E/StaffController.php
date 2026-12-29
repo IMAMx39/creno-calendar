@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Planning of a staffing agency: one row for each person. See assets/e2e/planning.spec.js.
+ * Planning of a team: one row for each person. See assets/e2e/planning.spec.js.
  */
 final class StaffController extends AbstractController
 {
