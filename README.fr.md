@@ -697,7 +697,7 @@ return $this->calendarEvents([$event], $range); // $range est obligatoire ici
 | `FREQ=MONTHLY;BYDAY=-1FR` | Le dernier vendredi du mois |
 
 Donnez un jour à `UNTIL`, sans heure : avec `UNTIL=20270630T090000`, une série déplacée de 9 h à 10 h perd sa dernière date.
-`INTERVAL` ne peut pas dépasser 1000.
+`INTERVAL` ne peut pas dépasser 1000, ni `COUNT` 10000.
 
 Une réunion à 9 h reste à 9 h quand l'heure change. `repeat(null)` donne un événement ordinaire.
 
@@ -893,7 +893,8 @@ Le fuseau du navigateur ne sert jamais : tout le monde voit les mêmes heures.
   elle-même n'est pas protégée : utilisez toujours cet argument.
 - Cette protection repose sur l'en-tête `X-Creno`, qu'un autre site ne peut pas envoyer. Si votre configuration CORS
   autorise d'autres origines avec cookies, n'autorisez pas cet en-tête.
-- La période demandée est limitée à 366 jours, et les adresses des événements doivent être relatives, `http` ou `https`.
+- La période demandée est limitée à 366 jours, et ne peut pas être à plus de 100 ans d'aujourd'hui. Les adresses des
+  événements doivent être relatives, `http` ou `https`.
 
 ## Clavier, tactile et lecteurs d'écran
 

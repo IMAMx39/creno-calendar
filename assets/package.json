@@ -1,7 +1,7 @@
 {
     "name": "@imamx95/creno-calendar",
     "description": "Month, week and day calendar for Symfony UX",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "license": "Apache-2.0",
     "type": "module",
     "main": "src/index.js",

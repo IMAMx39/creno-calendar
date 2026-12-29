@@ -2,6 +2,20 @@
 
 The versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3…) can change the API.
 
+## 0.6.1 — 2026-12-29
+
+To update: `composer update imamx95/creno-calendar`. **Recommended for every application with recurring events.**
+
+### Security
+
+- A request for a distant period could use all the memory of the server when the calendar has a recurring event. A series is now
+  calculated near the period to show, and a period more than 100 years from now is a bad request (400).
+- `Event::repeat()` refuses a rule with a `COUNT` greater than 10000.
+
+### Fixed
+
+- A rule without any date, such as February 30 with a large `INTERVAL`, no longer causes an error: it shows nothing.
+
 ## 0.6.0 — 2026-12-29
 
 To update: `composer require imamx95/creno-calendar:^0.6`, then `php bin/console cache:clear`.
