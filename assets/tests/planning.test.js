@@ -267,3 +267,41 @@ it('has a handle only where the event ends', () => {
     expect(event('a').querySelector('.creno-event__resize')).not.toBeNull();
     expect(event('b').querySelector('.creno-event__resize')).toBeNull();
 });
+
+describe('dailyHours', () => {
+    const columns = () => all('.creno-time__day').map((column) => [...column.querySelectorAll('.creno-event')].map((element) => element.dataset.crenoKey.slice(6)).join(' '));
+    const events = [
+        mission('shift', '1', '21T08:00', '24T16:00'),
+        mission('nights', '2', '22T21:00', '25T05:00'),
+        { id: 'leave', title: 'Leave', start: '2026-12-24', end: '2026-12-26', allDay: true, resource: '3' },
+    ];
+    const text = (element) => element.querySelector('.creno-event__time').textContent.replace(/\s/g, ' ');
+
+    it('shows in the day view who works at what time', () => {
+        create(events, { views: ['day', 'list', 'month', 'planning'], view: 'day', dailyHours: true });
+
+        expect(columns()).toEqual(['shift', 'nights nights', '']);
+        expect(all('.creno-allday .creno-event').map(({ dataset }) => dataset.crenoKey)).toEqual(['event:leave']);
+        expect(all('.creno-time__day .creno-event').map(text)).toEqual(['08:00–16:00', '21:00 – 05:00', '21:00 – 05:00']);
+        expect(event('shift').style.top).toBe(`${(8 / 24) * 100}%`);
+    });
+
+    it('is off by default', () => {
+        create(events, { views: ['day', 'planning'], view: 'day' });
+
+        expect(columns()).toEqual(['', '', '']);
+        expect(all('.creno-allday .creno-event')).toHaveLength(3);
+    });
+
+    it('shows the same hours in the list', () => {
+        create(events, { views: ['list', 'planning'], view: 'list', dailyHours: true });
+
+        expect(all('.creno-list__day').map((day) => [...day.querySelectorAll('.creno-event')].map(text))).toEqual([
+            ['08:00–16:00'],
+            ['08:00–16:00', '21:00 – 05:00'],
+            ['08:00–16:00', '21:00 – 05:00'],
+            ['All day', '08:00–16:00', '21:00 – 05:00'],
+            ['All day', '– 05:00'],
+        ]);
+    });
+});

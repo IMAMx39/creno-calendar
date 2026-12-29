@@ -46,6 +46,8 @@ import { SeriesDialog } from './series.js';
  * @property {number} [snap] step of the moves, in minutes
  * @property {number} [defaultDuration] duration in minutes of a slot chosen with a click, and of an all-day event dropped
  *     at a time
+ * @property {boolean} [dailyHours] in the week and day views, shows an event of several days each day at its hours, and not in
+ *     the "all day" row
  * @property {ResourceData[]|null} [resources] the day view has one column for each, and the planning view one row
  * @property {string[]} [hiddenResources] ids of the resources that the user has hidden
  * @property {string} [timezone] time zone of the calendar, for the current time
@@ -172,6 +174,7 @@ export class Calendar {
             scrollTime: options.scrollTime ?? '08:00',
             snap: options.snap ?? 15,
             defaultDuration: options.defaultDuration ?? 60,
+            dailyHours: options.dailyHours ?? false,
         };
         this.labels = mergeLabels(options.labels);
         this.formats = createFormats(options.locale);
@@ -496,7 +499,7 @@ export class Calendar {
     #renderList(days, samePeriod) {
         const { formats } = this;
         const position = samePeriod ? this.body.querySelector('.creno-list')?.scrollTop : undefined;
-        const groups = layoutList(this.#shownEvents(), days);
+        const groups = layoutList(this.#shownEvents(), days, this.options.dailyHours);
         const elements = groups.map(({ day, segments }) => h(
             'div',
             { class: classes('creno-list__day', { 'creno-day--today': day === this.today }) },
@@ -521,13 +524,15 @@ export class Calendar {
     /**
      * Event of the list view, or of the window of a day. There is no grid to drop it on.
      *
-     * @param {{ event: DisplayedEvent, isStart: boolean, isEnd: boolean }} segment
+     * @param {{ event: DisplayedEvent, day: WallTime, isStart: boolean, isEnd: boolean }} segment
      */
     #listEvent(segment) {
-        const { event, isStart, isEnd } = segment;
+        const { event, day, isStart, isEnd } = segment;
         const { time } = this.formats;
         let text = this.labels.allDay;
-        if (!event.allDay && isStart) {
+        if (this.options.dailyHours && !isLong(event, true) && day <= lastWorkingDay(event)) {
+            text = this.#dailyHours(event);
+        } else if (!event.allDay && isStart) {
             text = isEnd ? time.formatRange(event.start, event.end) : `${time.format(event.start)} –`;
         } else if (!event.allDay && isEnd) {
             text = `– ${time.format(event.end)}`;
@@ -628,13 +633,14 @@ export class Calendar {
      */
     #renderTimeView(days, samePeriod) {
         const { formats, labels } = this;
+        const { dailyHours } = this.options;
         // To read before the element leaves the page
         const position = this.#scroller?.isConnected && !this.#scroller.matches('.creno-scroller--planning') && { top: this.#scroller.scrollTop, left: this.#scroller.scrollLeft };
         const events = this.#shownEvents();
         /** @type {Column[]} */
         const columns = this.#timeColumns(days, events);
         const byResource = columns[0].resource !== undefined;
-        const segments = layoutLongEvents(events.filter(isLong), columns, this.#resources);
+        const segments = layoutLongEvents(events.filter((event) => isLong(event, dailyHours)), columns, this.#resources);
         const lines = Math.max(1, ...segments.map(({ row }) => row + 1));
         const allDayRow = h(
             'div',
@@ -654,7 +660,7 @@ export class Calendar {
             column.element = h(
                 'div',
                 { class: classes('creno-time__day', { 'creno-day--today': day === this.today }) },
-                ...layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day).map((segment) => this.#columnEvent(segment)),
+                ...layoutColumns(events.filter((event) => isInColumn(event, column, this.#resources)), day, undefined, dailyHours).map((segment) => this.#columnEvent(segment)),
             );
         }
         const heads = byResource
@@ -806,7 +812,7 @@ export class Calendar {
             eventTitle(event),
             ...this.#resourceLabel(event),
             ' ',
-            h('span', { class: 'creno-event__time', text: this.formats.time.formatRange(event.start, event.end) }),
+            h('span', { class: 'creno-event__time', text: this.options.dailyHours ? this.#dailyHours(event) : this.formats.time.formatRange(event.start, event.end) }),
             ...(event.description ? [' ', h('span', { class: 'creno-event__description', text: event.description })] : []),
         ]);
     }
@@ -931,7 +937,7 @@ export class Calendar {
         this.#dayDialog.open({
             name: this.formats.day.format(day),
             cell: () => this.#columns.find((column) => column.day === day)?.element,
-            events: () => layoutList(this.#shownEvents(), [day]).flatMap(({ segments }) => segments.map((segment) => {
+            events: () => layoutList(this.#shownEvents(), [day], this.options.dailyHours).flatMap(({ segments }) => segments.map((segment) => {
                 const element = this.#listEvent(segment);
                 element.addEventListener('click', (click) => {
                     this.#clickEvent(click);
@@ -1297,9 +1303,10 @@ export class Calendar {
             }
             return;
         }
-        if (this.view !== 'month' && !isLong(event)) {
+        const { dailyHours } = this.options;
+        if (this.view !== 'month' && !isLong(event, dailyHours)) {
             for (const column of this.#columns.filter((other) => isInColumn(event, other, this.#resources))) {
-                layoutColumns([event], column.day).forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#columnEvent(segment)));
+                layoutColumns([event], column.day, undefined, dailyHours).forEach((segment) => add(/** @type {HTMLElement} */ (column.element), this.#columnEvent(segment)));
             }
             return;
         }

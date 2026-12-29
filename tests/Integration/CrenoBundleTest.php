@@ -56,6 +56,7 @@ final class CrenoBundleTest extends TestCase
             'scroll_time' => '07:30',
             'snap' => 30,
             'default_duration' => 45,
+            'daily_hours' => true,
         ]);
 
         self::assertInstanceOf(CrenoBundle::class, $this->kernel?->getBundle('CrenoBundle'));

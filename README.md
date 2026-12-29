@@ -635,7 +635,10 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
   “8:00 – 16:00”.
 - **A night stays on the day when it starts.** The last day does not count when the event ends at the same time as it starts, or
   earlier: 21:00 to 5:00 is one day. For the same reason, from Monday 14:00 to Wednesday 12:00 is shown on two days.
-- In the week and day views, an event of 24 hours or more is at the top, with the whole days.
+- In the week and day views, an event of 24 hours or more is at the top, with the whole days. For shifts, set
+  [`daily_hours: true`](#configuration): from Monday 8:00 to Thursday 16:00, the event is in the grid each day from 8:00 to
+  16:00, and the day view shows who works at what time. The list view and the window of a day in the month show the same hours.
+  An event stays a single one: moving one of its days, or the end of one of them, changes them all.
 - Pull the end of an event to add or remove days.
 - With `create_url`, a click on an empty day, or a drag on several, opens the form with the person and the days. The event
   starts at `scroll_time` and lasts `default_duration`: with 480 minutes, from 8:00 to 16:00.
@@ -917,6 +920,7 @@ creno:
     scroll_time: '08:00'        # time at the top of the week and day views; all 24 hours remain accessible
     snap: 15                    # step of the moves, in minutes; must divide 60
     default_duration: 60        # duration of an event created with a click, in minutes
+    daily_hours: false          # true: an event of several days is in the grid each day, at its hours
     theme: null                 # trame, brise, encre, mosaique, bootstrap or tailwind; null = the default look
 ```
 

@@ -324,3 +324,25 @@ test.describe('with a finger', () => {
         await expect.poll(() => changes).toEqual(['open 2026-12-24T08:00:00 2026-12-25T16:00:00 null']);
     });
 });
+
+test('daily hours: the day view shows the hours of a mission of four days, and moves it as a whole', async ({ page }) => {
+    await open(page, '?daily');
+    const column = (number) => page.locator('.creno-time__day').nth(number);
+    await expect(column(0).locator('.creno-event')).toHaveText([/Meeting/]);
+    await expect(page.locator('.creno-allday .creno-event')).toHaveText([/Holiday/]);
+    const hour = (await column(0).boundingBox()).height / 24;
+    expect((await event(page, 'Meeting').boundingBox()).height).toBeCloseTo(8 * hour, 0);
+
+    // One hour later, for the person beside
+    const width = (await column(1).boundingBox()).x - (await column(0).boundingBox()).x;
+    await grab(event(page, 'Meeting'), { x: width, y: hour }, { y: 60 });
+    await expect(column(1).locator('.creno-event--preview')).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(() => changes).toEqual(['meeting 2026-12-21T09:00:00 2026-12-24T17:00:00 2']);
+    await expect(column(1).locator('.creno-event')).toContainText([/Meeting/]);
+
+    // The end of this day is the end of each day
+    await event(page, 'Meeting').focus();
+    await page.keyboard.press('Alt+Shift+ArrowUp');
+    await expect.poll(() => changes[1]).toBe('meeting 2026-12-21T09:00:00 2026-12-24T16:45:00 2');
+});

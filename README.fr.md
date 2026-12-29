@@ -641,7 +641,10 @@ public function move(Mission $mission, EventChange $change, EntityManagerInterfa
 - **Une nuit reste au jour où elle commence.** Le dernier jour ne compte pas quand l'événement finit à la même heure qu'il
   commence, ou plus tôt : de 21 h à 5 h, c'est un jour. Pour la même raison, du lundi 14 h au mercredi 12 h est affiché sur deux
   jours.
-- Dans les vues semaine et jour, un événement de 24 heures ou plus est en haut, avec les journées entières.
+- Dans les vues semaine et jour, un événement de 24 heures ou plus est en haut, avec les journées entières. Pour des missions,
+  mettez [`daily_hours: true`](#configuration) : du lundi 8 h au jeudi 16 h, l'événement est dans la grille chaque jour de 8 h à
+  16 h, et la vue jour montre qui travaille à quelle heure. La vue liste et la fenêtre d'un jour du mois affichent les mêmes
+  heures. L'événement reste unique : déplacer un de ses jours, ou la fin de l'un d'eux, les change tous.
 - Tirez la fin d'un événement pour ajouter ou retirer des jours.
 - Avec `create_url`, un clic dans une case vide, ou un tracé sur plusieurs, ouvre le formulaire avec la personne et les jours.
   L'événement commence à `scroll_time` et dure `default_duration` : avec 480 minutes, de 8 h à 16 h.
@@ -935,6 +938,7 @@ creno:
     scroll_time: '08:00'        # heure en haut des vues semaine et jour ; les 24 heures restent accessibles
     snap: 15                    # pas des déplacements, en minutes ; doit diviser 60
     default_duration: 60        # durée d'un événement créé d'un clic, en minutes
+    daily_hours: false          # true : un événement de plusieurs jours est dans la grille chaque jour, à ses heures
     theme: null                 # trame, brise, encre, mosaique, bootstrap ou tailwind ; null = apparence par défaut
 ```
 
