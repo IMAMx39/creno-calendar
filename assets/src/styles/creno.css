@@ -364,11 +364,13 @@ button.creno-day__name:hover .creno-day__number { background: var(--creno-border
 .creno-calendar--dragging,
 .creno-calendar--dragging * { cursor: grabbing !important; user-select: none; }
 /* New event: the numbers of the days must not be selected by the mouse */
-.creno-calendar--creatable :is(.creno-day, .creno-allday__day, .creno-time__day) { user-select: none; }
+.creno-calendar--creatable :is(.creno-day, .creno-allday__day, .creno-time__day, .creno-planning__day) { user-select: none; }
 .creno-calendar--selecting,
 .creno-calendar--selecting * { user-select: none; }
 .creno-calendar--resizing,
 .creno-calendar--resizing * { cursor: ns-resize !important; user-select: none; }
+.creno-calendar--resizing .creno-planning,
+.creno-calendar--resizing .creno-planning * { cursor: ew-resize !important; }
 /* End of the event: the bottom in the hours, the side in a row of days */
 .creno-event__resize {
     position: absolute;

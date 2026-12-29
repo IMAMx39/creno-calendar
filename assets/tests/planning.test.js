@@ -238,13 +238,17 @@ describe('keyboard', () => {
         expect(changes[0][1]).toMatchObject({ start: '2026-12-25T08:00:00', resource: '3' });
     });
 
-    it('does not change the duration yet', () => {
-        create([mission('a', '1', '21T08:00', '21T16:00')]);
+    it('changes the last day with Shift, in both directions, and keeps the hours', () => {
+        create([mission('a', '1', '21T21:00', '22T05:00')]);
         event('a').focus();
-        press('ArrowDown', { shiftKey: true });
         press('ArrowRight', { shiftKey: true });
+        expect(status()).toContain('23');
+        press('ArrowDown', { shiftKey: true });
+        press('ArrowLeft', { shiftKey: true });
+        expect(previews()).toEqual(['Awa 1 / span 2']);
         release();
-        expect(changes).toEqual([]);
+        expect(changes[0][1]).toEqual({ start: '2026-12-21T21:00:00', end: '2026-12-23T05:00:00', allDay: false, resource: '1' });
+        expect(rows()[1]).toBe('Awa: a 1+2/1');
     });
 });
 
@@ -256,4 +260,10 @@ it('goes back to its row when the change is refused', async () => {
     expect(rows()[2]).toBe('Bruno: a 1+1/1');
     await new Promise((resolve) => { setTimeout(resolve); });
     expect(rows()[1]).toBe('Awa: a 1+1/1');
+});
+
+it('has a handle only where the event ends', () => {
+    create([mission('a', '1', '21T08:00', '22T16:00'), mission('b', '2', '27T08:00', '29T16:00')]);
+    expect(event('a').querySelector('.creno-event__resize')).not.toBeNull();
+    expect(event('b').querySelector('.creno-event__resize')).toBeNull();
 });
